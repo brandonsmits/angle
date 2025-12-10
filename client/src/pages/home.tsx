@@ -99,6 +99,10 @@ export default function Home() {
     ctaText: draftTexts.ctaText || (textQueues.ctas.length > 0 ? textQueues.ctas[0].text : ""),
   };
 
+  const deepCloneLayout = (layout: AdLayout): AdLayout => {
+    return JSON.parse(JSON.stringify(layout));
+  };
+
   const enterStyleMode = () => {
     if (!selectedBackground) return;
     const initialHookId = textQueues.hooks.length > 0 ? textQueues.hooks[0].id : null;
@@ -114,12 +118,12 @@ export default function Home() {
     const existingLayout = bgLayouts?.[combinationKey];
     
     if (existingLayout) {
-      setEditingLayout(existingLayout);
+      setEditingLayout(deepCloneLayout(existingLayout));
     } else if (bgLayouts && Object.keys(bgLayouts).length > 0) {
       const firstExistingLayout = Object.values(bgLayouts)[0];
-      setEditingLayout({ ...firstExistingLayout });
+      setEditingLayout(deepCloneLayout(firstExistingLayout));
     } else {
-      setEditingLayout({ ...DEFAULT_LAYOUT });
+      setEditingLayout(deepCloneLayout(DEFAULT_LAYOUT));
     }
     setIsStyleMode(true);
   };
@@ -134,12 +138,12 @@ export default function Home() {
     const existingLayout = bgLayouts?.[combinationKey];
     
     if (existingLayout) {
-      setEditingLayout(existingLayout);
+      setEditingLayout(deepCloneLayout(existingLayout));
     } else if (bgLayouts && Object.keys(bgLayouts).length > 0) {
       const firstExistingLayout = Object.values(bgLayouts)[0];
-      setEditingLayout({ ...firstExistingLayout });
+      setEditingLayout(deepCloneLayout(firstExistingLayout));
     } else {
-      setEditingLayout({ ...DEFAULT_LAYOUT });
+      setEditingLayout(deepCloneLayout(DEFAULT_LAYOUT));
     }
   };
 
