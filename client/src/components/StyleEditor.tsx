@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -24,7 +25,9 @@ import {
   X,
   Check,
   Move,
+  CheckCircle2,
 } from "lucide-react";
+import { getCombinationKey } from "@shared/schema";
 import type {
   UploadedImage,
   TextElement,
@@ -32,7 +35,18 @@ import type {
   AdLayout,
   ElementLayout,
   TextQueues,
+  LayoutStore,
 } from "@shared/schema";
+
+interface TextCombination {
+  hookId: string | null;
+  hookText: string;
+  supportingId: string | null;
+  supportingText: string;
+  ctaId: string | null;
+  ctaText: string;
+  combinationKey: string;
+}
 
 interface StyleEditorProps {
   background: UploadedImage;
@@ -50,6 +64,8 @@ interface StyleEditorProps {
     ctaId: string | null;
   };
   onCombinationChange: (hookId: string | null, supportingId: string | null, ctaId: string | null) => void;
+  layoutStore: LayoutStore;
+  draftTexts: { hookText: string; supportingText: string; ctaText: string };
 }
 
 type ElementType = "hook" | "supporting" | "cta" | "logo";
@@ -136,6 +152,8 @@ export function StyleEditor({
   textQueues,
   editingCombination,
   onCombinationChange,
+  layoutStore,
+  draftTexts,
 }: StyleEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedElement, setSelectedElement] = useState<ElementType | null>("hook");
@@ -147,6 +165,45 @@ export function StyleEditor({
   const hookLayout = layout.hookLayout || DEFAULT_HOOK_LAYOUT;
   const supportingLayout = layout.supportingLayout || DEFAULT_SUPPORTING_LAYOUT;
   const ctaLayout = layout.ctaLayout || DEFAULT_CTA_LAYOUT;
+
+  const allCombinations = useMemo((): TextCombination[] => {
+    const hooks = textQueues.hooks.length > 0 
+      ? textQueues.hooks.map(h => ({ id: h.id, text: h.text }))
+      : [{ id: null, text: draftTexts.hookText || "Hook text" }];
+    const supportings = textQueues.supportingTexts.length > 0 
+      ? textQueues.supportingTexts.map(s => ({ id: s.id, text: s.text }))
+      : [{ id: null, text: draftTexts.supportingText || "Supporting text" }];
+    const ctas = textQueues.ctas.length > 0 
+      ? textQueues.ctas.map(c => ({ id: c.id, text: c.text }))
+      : [{ id: null, text: draftTexts.ctaText || "CTA" }];
+
+    const combinations: TextCombination[] = [];
+    for (const hook of hooks) {
+      for (const supporting of supportings) {
+        for (const cta of ctas) {
+          combinations.push({
+            hookId: hook.id,
+            hookText: hook.text,
+            supportingId: supporting.id,
+            supportingText: supporting.text,
+            ctaId: cta.id,
+            ctaText: cta.text,
+            combinationKey: getCombinationKey(hook.id, supporting.id, cta.id),
+          });
+        }
+      }
+    }
+    return combinations;
+  }, [textQueues, draftTexts]);
+
+  const currentCombinationKey = getCombinationKey(
+    editingCombination.hookId,
+    editingCombination.supportingId,
+    editingCombination.ctaId
+  );
+
+  const bgLayouts = layoutStore[background.id] || {};
+  const styledCombinationKeys = new Set(Object.keys(bgLayouts));
 
   useEffect(() => {
     const updateSize = () => {
@@ -368,6 +425,54 @@ export function StyleEditor({
 
   return (
     <div className="flex h-full w-full flex-col lg:flex-row">
+      <aside className="hidden w-64 flex-shrink-0 border-r lg:block">
+        <div className="flex h-full flex-col">
+          <div className="flex-shrink-0 border-b p-3">
+            <h3 className="text-sm font-medium">Permutations</h3>
+            <p className="text-xs text-muted-foreground">
+              {allCombinations.length} combination{allCombinations.length !== 1 ? "s" : ""} for this background
+            </p>
+          </div>
+          <ScrollArea className="flex-1">
+            <div className="space-y-1 p-2">
+              {allCombinations.map((combo, index) => {
+                const isActive = combo.combinationKey === currentCombinationKey;
+                const isStyled = styledCombinationKeys.has(combo.combinationKey);
+                return (
+                  <button
+                    key={combo.combinationKey}
+                    onClick={() => onCombinationChange(combo.hookId, combo.supportingId, combo.ctaId)}
+                    className={`relative w-full rounded-md p-2 text-left transition-colors ${
+                      isActive
+                        ? "bg-primary/10 ring-1 ring-primary"
+                        : "hover-elevate"
+                    }`}
+                    data-testid={`button-permutation-${index}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="truncate text-xs font-medium" title={combo.hookText}>
+                          {combo.hookText.substring(0, 25)}{combo.hookText.length > 25 ? "..." : ""}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground" title={combo.supportingText}>
+                          {combo.supportingText.substring(0, 30)}{combo.supportingText.length > 30 ? "..." : ""}
+                        </p>
+                        <Badge variant="secondary" className="text-xs">
+                          {combo.ctaText.substring(0, 15)}{combo.ctaText.length > 15 ? "..." : ""}
+                        </Badge>
+                      </div>
+                      {isStyled && (
+                        <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-green-500" />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </ScrollArea>
+        </div>
+      </aside>
+
       <div className="relative flex-1 overflow-hidden bg-muted/20">
         <div
           ref={containerRef}

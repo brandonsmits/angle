@@ -110,8 +110,17 @@ export default function Home() {
     setEditingCombination(newCombination);
     
     const combinationKey = getCombinationKey(initialHookId, initialSupportingId, initialCtaId);
-    const existingLayout = layoutStore[selectedBackground.id]?.[combinationKey];
-    setEditingLayout(existingLayout || { ...DEFAULT_LAYOUT });
+    const bgLayouts = layoutStore[selectedBackground.id];
+    const existingLayout = bgLayouts?.[combinationKey];
+    
+    if (existingLayout) {
+      setEditingLayout(existingLayout);
+    } else if (bgLayouts && Object.keys(bgLayouts).length > 0) {
+      const firstExistingLayout = Object.values(bgLayouts)[0];
+      setEditingLayout({ ...firstExistingLayout });
+    } else {
+      setEditingLayout({ ...DEFAULT_LAYOUT });
+    }
     setIsStyleMode(true);
   };
 
@@ -121,8 +130,17 @@ export default function Home() {
     editingCombinationRef.current = newCombination;
     setEditingCombination(newCombination);
     const combinationKey = getCombinationKey(hookId, supportingId, ctaId);
-    const existingLayout = layoutStore[selectedBackground.id]?.[combinationKey];
-    setEditingLayout(existingLayout || { ...DEFAULT_LAYOUT });
+    const bgLayouts = layoutStore[selectedBackground.id];
+    const existingLayout = bgLayouts?.[combinationKey];
+    
+    if (existingLayout) {
+      setEditingLayout(existingLayout);
+    } else if (bgLayouts && Object.keys(bgLayouts).length > 0) {
+      const firstExistingLayout = Object.values(bgLayouts)[0];
+      setEditingLayout({ ...firstExistingLayout });
+    } else {
+      setEditingLayout({ ...DEFAULT_LAYOUT });
+    }
   };
 
   const saveLayout = () => {
@@ -215,6 +233,8 @@ export default function Home() {
               textQueues={textQueues}
               editingCombination={editingCombination}
               onCombinationChange={handleCombinationChange}
+              layoutStore={layoutStore}
+              draftTexts={draftTexts}
             />
           ) : (
             <>
