@@ -71,6 +71,38 @@ Example: 2 backgrounds × 3 hooks × 2 supporting × 2 CTAs = 24 unique ads
 - **Real-time preview**: Canvas updates as you type or change settings
 - **Batch selection/download**: Select individual ads or use select-all for ZIP export
 - **Dark mode**: Full theme support via ThemeProvider
+- **Style & Align mode**: WYSIWYG editor for customizing text positioning and styling
+
+### Style & Align Mode
+Accessible via the "Style & Align" button when a background is selected. Features:
+
+**Text Positioning**:
+- Drag-and-drop text elements anywhere on the canvas
+- Positions stored as percentage-based coordinates for responsive rendering
+
+**Text Styling**:
+- Font family selection (Inter, Arial, Helvetica, Georgia, etc.)
+- Font size slider (12-72px)
+- Text color picker
+- Text alignment (left, center, right)
+- Bold weight toggle
+
+**Background Rectangles**:
+- Toggle background box behind text
+- Color picker for background
+- Opacity slider
+- Padding and border radius controls
+
+**Per-Combination Layouts**:
+- Each background + text combination can have unique styling
+- Combination selector appears when multiple items are in queues
+- Layouts persist in layoutStore keyed by backgroundId + combinationKey
+
+**Technical Implementation**:
+- `StyleEditor.tsx`: WYSIWYG editor component with draggable elements
+- `layoutStore` state in home.tsx: Maps backgroundId → combinationKey → AdLayout
+- `editingCombinationRef`: Ref-based tracking for race-condition-free saves
+- `renderAd.ts`: Applies saved layouts when generating final ads
 
 ### Database Schema
 The schema (`shared/schema.ts`) defines Zod validation schemas for:
