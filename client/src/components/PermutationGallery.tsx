@@ -7,18 +7,20 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { renderAdToCanvas, loadImage } from "@/lib/renderAd";
-import type { UploadedImage, TextElement, LogoPosition, GeneratedAd } from "@shared/schema";
+import type { UploadedImage, TextElement, LogoPosition, GeneratedAd, QueuedTextElement } from "@shared/schema";
 
 interface PermutationGalleryProps {
   backgrounds: UploadedImage[];
-  textElements: TextElement;
+  queuedTexts: QueuedTextElement[];
+  currentText: TextElement;
   logo: UploadedImage | null;
   logoPosition: LogoPosition;
 }
 
 export function PermutationGallery({
   backgrounds,
-  textElements,
+  queuedTexts,
+  currentText,
   logo,
   logoPosition,
 }: PermutationGalleryProps) {
@@ -29,6 +31,20 @@ export function PermutationGallery({
 
   const canGenerate = backgrounds.length > 0;
 
+  const getTextVariations = (): TextElement[] => {
+    if (queuedTexts.length > 0) {
+      return queuedTexts.map(({ hookText, supportingText, ctaText }) => ({
+        hookText,
+        supportingText,
+        ctaText,
+      }));
+    }
+    if (currentText.hookText || currentText.supportingText || currentText.ctaText) {
+      return [currentText];
+    }
+    return [{ hookText: "", supportingText: "", ctaText: "" }];
+  };
+
   const handleGenerate = useCallback(async () => {
     if (!canGenerate) return;
 
@@ -38,6 +54,7 @@ export function PermutationGallery({
 
     const newAds: GeneratedAd[] = [];
     const canvas = document.createElement("canvas");
+    const textVariations = getTextVariations();
 
     let logoImg: HTMLImageElement | null = null;
     if (logo) {
@@ -52,26 +69,28 @@ export function PermutationGallery({
       try {
         const bgImg = await loadImage(bg.url);
 
-        renderAdToCanvas({
-          canvas,
-          backgroundImage: bgImg,
-          logoImage: logoImg,
-          textElements,
-          logoPosition,
-        });
+        for (const textEl of textVariations) {
+          renderAdToCanvas({
+            canvas,
+            backgroundImage: bgImg,
+            logoImage: logoImg,
+            textElements: textEl,
+            logoPosition,
+          });
 
-        const dataUrl = canvas.toDataURL("image/png");
+          const dataUrl = canvas.toDataURL("image/png");
 
-        const ad: GeneratedAd = {
-          id: crypto.randomUUID(),
-          backgroundId: bg.id,
-          backgroundUrl: bg.url,
-          textElements: { ...textElements },
-          logoUrl: logo?.url || null,
-          logoPosition,
-          dataUrl,
-        };
-        newAds.push(ad);
+          const ad: GeneratedAd = {
+            id: crypto.randomUUID(),
+            backgroundId: bg.id,
+            backgroundUrl: bg.url,
+            textElements: { ...textEl },
+            logoUrl: logo?.url || null,
+            logoPosition,
+            dataUrl,
+          };
+          newAds.push(ad);
+        }
       } catch (error) {
         console.error("Error generating ad for background:", bg.name, error);
       }
@@ -80,7 +99,7 @@ export function PermutationGallery({
     setGeneratedAds(newAds);
     setSelectedIds(new Set(newAds.map((ad) => ad.id)));
     setIsGenerating(false);
-  }, [canGenerate, backgrounds, textElements, logo, logoPosition]);
+  }, [canGenerate, backgrounds, queuedTexts, currentText, logo, logoPosition]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -165,6 +184,9 @@ export function PermutationGallery({
     setIsDownloading(false);
   };
 
+  const textVariationCount = queuedTexts.length > 0 ? queuedTexts.length : 1;
+  const expectedPermutations = backgrounds.length * textVariationCount;
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex-shrink-0 space-y-4 p-4">
@@ -183,7 +205,7 @@ export function PermutationGallery({
           ) : (
             <>
               <Package className="mr-2 h-4 w-4" />
-              Generate All Variations
+              Generate ({expectedPermutations} ads)
             </>
           )}
         </Button>
@@ -193,14 +215,20 @@ export function PermutationGallery({
             Upload at least one background to generate ads
           </p>
         )}
+
+        {canGenerate && (
+          <p className="text-center text-xs text-muted-foreground">
+            {backgrounds.length} background{backgrounds.length !== 1 ? "s" : ""} x{" "}
+            {textVariationCount} text variation{textVariationCount !== 1 ? "s" : ""}
+          </p>
+        )}
       </div>
 
       {generatedAds.length > 0 && (
         <>
           <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
-            <button
-              className="flex items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
-              onClick={toggleSelectAll}
+            <label
+              className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
               data-testid="button-select-all"
             >
               <Checkbox
@@ -212,7 +240,7 @@ export function PermutationGallery({
                   ? "Deselect All"
                   : "Select All"}
               </span>
-            </button>
+            </label>
             <span className="text-xs text-muted-foreground">
               {selectedIds.size} of {generatedAds.length} selected
             </span>
@@ -270,7 +298,7 @@ export function PermutationGallery({
           <Package className="h-10 w-10 opacity-50" />
           <p className="text-sm">Generated ads will appear here</p>
           <p className="text-xs">
-            Click "Generate All Variations" to create your ads
+            Click "Generate" to create your ads
           </p>
         </div>
       )}

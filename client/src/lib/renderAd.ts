@@ -24,10 +24,16 @@ export function renderAdToCanvas({
   if (backgroundImage) {
     canvas.width = backgroundImage.naturalWidth;
     canvas.height = backgroundImage.naturalHeight;
-    ctx.drawImage(backgroundImage, 0, 0);
   } else {
     canvas.width = defaultWidth;
     canvas.height = defaultHeight;
+  }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (backgroundImage) {
+    ctx.drawImage(backgroundImage, 0, 0);
+  } else {
     ctx.fillStyle = "#1f2937";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }

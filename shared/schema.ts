@@ -8,6 +8,10 @@ export const textElementSchema = z.object({
 
 export type TextElement = z.infer<typeof textElementSchema>;
 
+export interface QueuedTextElement extends TextElement {
+  id: string;
+}
+
 export const logoPositionSchema = z.enum([
   "top-left",
   "top-right",

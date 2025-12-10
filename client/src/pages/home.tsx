@@ -7,20 +7,24 @@ import { TextInputs } from "@/components/TextInputs";
 import { CanvasPreview } from "@/components/CanvasPreview";
 import { PermutationGallery } from "@/components/PermutationGallery";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import type { UploadedImage, TextElement, LogoPosition } from "@shared/schema";
+import type { UploadedImage, TextElement, LogoPosition, QueuedTextElement } from "@shared/schema";
 
 export default function Home() {
   const [backgrounds, setBackgrounds] = useState<UploadedImage[]>([]);
   const [selectedBackgroundId, setSelectedBackgroundId] = useState<string | null>(null);
   const [logo, setLogo] = useState<UploadedImage | null>(null);
   const [logoPosition, setLogoPosition] = useState<LogoPosition>("bottom-right");
-  const [textElements, setTextElements] = useState<TextElement>({
+  const [currentText, setCurrentText] = useState<TextElement>({
     hookText: "",
     supportingText: "",
     ctaText: "",
   });
+  const [queuedTexts, setQueuedTexts] = useState<QueuedTextElement[]>([]);
 
   const selectedBackground = backgrounds.find((bg) => bg.id === selectedBackgroundId) || null;
+
+  const hasCurrentContent = currentText.hookText || currentText.supportingText || currentText.ctaText;
+  const previewText = hasCurrentContent ? currentText : (queuedTexts.length > 0 ? queuedTexts[queuedTexts.length - 1] : currentText);
 
   return (
     <div className="flex h-screen w-full flex-col bg-background">
@@ -62,8 +66,10 @@ export default function Home() {
               <Separator />
 
               <TextInputs
-                textElements={textElements}
-                onTextChange={setTextElements}
+                currentText={currentText}
+                onCurrentTextChange={setCurrentText}
+                queuedTexts={queuedTexts}
+                onQueuedTextsChange={setQueuedTexts}
               />
 
               <Separator />
@@ -82,7 +88,7 @@ export default function Home() {
           <div className="flex-1 overflow-hidden">
             <CanvasPreview
               background={selectedBackground}
-              textElements={textElements}
+              textElements={previewText}
               logo={logo}
               logoPosition={logoPosition}
             />
@@ -117,7 +123,8 @@ export default function Home() {
         <aside className="hidden w-72 flex-shrink-0 border-l xl:block">
           <PermutationGallery
             backgrounds={backgrounds}
-            textElements={textElements}
+            queuedTexts={queuedTexts}
+            currentText={currentText}
             logo={logo}
             logoPosition={logoPosition}
           />
@@ -152,8 +159,10 @@ export default function Home() {
               />
               <Separator />
               <TextInputs
-                textElements={textElements}
-                onTextChange={setTextElements}
+                currentText={currentText}
+                onCurrentTextChange={setCurrentText}
+                queuedTexts={queuedTexts}
+                onQueuedTextsChange={setQueuedTexts}
               />
               <Separator />
               <LogoUpload
@@ -185,7 +194,8 @@ export default function Home() {
             <div className="mt-4">
               <PermutationGallery
                 backgrounds={backgrounds}
-                textElements={textElements}
+                queuedTexts={queuedTexts}
+                currentText={currentText}
                 logo={logo}
                 logoPosition={logoPosition}
               />
