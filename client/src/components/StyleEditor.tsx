@@ -1,0 +1,700 @@
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  Bold,
+  Type,
+  X,
+  Check,
+  Move,
+} from "lucide-react";
+import type {
+  UploadedImage,
+  TextElement,
+  LogoPosition,
+  AdLayout,
+  ElementLayout,
+} from "@shared/schema";
+
+interface StyleEditorProps {
+  background: UploadedImage;
+  textElements: TextElement;
+  logo: UploadedImage | null;
+  logoPosition: LogoPosition;
+  layout: AdLayout;
+  onLayoutChange: (layout: AdLayout) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}
+
+type ElementType = "hook" | "supporting" | "cta" | "logo";
+
+const FONT_FAMILIES = [
+  "Inter",
+  "Arial",
+  "Helvetica",
+  "Georgia",
+  "Times New Roman",
+  "Verdana",
+  "Roboto",
+  "Open Sans",
+];
+
+const DEFAULT_HOOK_LAYOUT: ElementLayout = {
+  x: 50,
+  y: 35,
+  style: {
+    fontFamily: "Inter",
+    fontSize: 48,
+    color: "#ffffff",
+    textAlign: "center",
+    fontWeight: "bold",
+  },
+  background: {
+    enabled: false,
+    color: "#000000",
+    opacity: 0.5,
+    paddingX: 20,
+    paddingY: 10,
+    borderRadius: 8,
+  },
+};
+
+const DEFAULT_SUPPORTING_LAYOUT: ElementLayout = {
+  x: 50,
+  y: 55,
+  style: {
+    fontFamily: "Inter",
+    fontSize: 24,
+    color: "#ffffff",
+    textAlign: "center",
+    fontWeight: "normal",
+  },
+  background: {
+    enabled: false,
+    color: "#000000",
+    opacity: 0.5,
+    paddingX: 20,
+    paddingY: 10,
+    borderRadius: 8,
+  },
+};
+
+const DEFAULT_CTA_LAYOUT: ElementLayout = {
+  x: 50,
+  y: 75,
+  style: {
+    fontFamily: "Inter",
+    fontSize: 20,
+    color: "#ffffff",
+    textAlign: "center",
+    fontWeight: "bold",
+  },
+  background: {
+    enabled: true,
+    color: "#2563eb",
+    opacity: 1,
+    paddingX: 30,
+    paddingY: 12,
+    borderRadius: 6,
+  },
+};
+
+export function StyleEditor({
+  background,
+  textElements,
+  logo,
+  layout,
+  onLayoutChange,
+  onSave,
+  onCancel,
+}: StyleEditorProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [selectedElement, setSelectedElement] = useState<ElementType | null>("hook");
+  const [isDragging, setIsDragging] = useState(false);
+  const [editingText, setEditingText] = useState<ElementType | null>(null);
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+  const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
+
+  const hookLayout = layout.hookLayout || DEFAULT_HOOK_LAYOUT;
+  const supportingLayout = layout.supportingLayout || DEFAULT_SUPPORTING_LAYOUT;
+  const ctaLayout = layout.ctaLayout || DEFAULT_CTA_LAYOUT;
+
+  useEffect(() => {
+    const updateSize = () => {
+      if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        setContainerSize({ width: rect.width, height: rect.height });
+      }
+    };
+    updateSize();
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
+  }, []);
+
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => {
+      setImageSize({ width: img.naturalWidth, height: img.naturalHeight });
+    };
+    img.src = background.url;
+  }, [background.url]);
+
+  const getDisplaySize = useCallback(() => {
+    if (!imageSize.width || !imageSize.height || !containerSize.width || !containerSize.height) {
+      return { width: containerSize.width, height: containerSize.height };
+    }
+    const imageAspect = imageSize.width / imageSize.height;
+    const containerAspect = containerSize.width / containerSize.height;
+
+    if (containerAspect > imageAspect) {
+      const height = containerSize.height;
+      const width = height * imageAspect;
+      return { width, height };
+    } else {
+      const width = containerSize.width;
+      const height = width / imageAspect;
+      return { width, height };
+    }
+  }, [imageSize, containerSize]);
+
+  const displaySize = getDisplaySize();
+
+  const handleDrag = useCallback(
+    (elementType: ElementType, e: React.MouseEvent | React.TouchEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsDragging(true);
+      setSelectedElement(elementType);
+
+      const startPos = "touches" in e ? e.touches[0] : e;
+      const startX = startPos.clientX;
+      const startY = startPos.clientY;
+
+      let currentLayout: ElementLayout;
+      if (elementType === "hook") currentLayout = hookLayout;
+      else if (elementType === "supporting") currentLayout = supportingLayout;
+      else if (elementType === "cta") currentLayout = ctaLayout;
+      else return;
+
+      const startLayoutX = currentLayout.x;
+      const startLayoutY = currentLayout.y;
+
+      const onMove = (moveEvent: MouseEvent | TouchEvent) => {
+        const pos = "touches" in moveEvent ? moveEvent.touches[0] : moveEvent;
+        const deltaX = pos.clientX - startX;
+        const deltaY = pos.clientY - startY;
+
+        const percentX = (deltaX / displaySize.width) * 100;
+        const percentY = (deltaY / displaySize.height) * 100;
+
+        const newX = Math.max(0, Math.min(100, startLayoutX + percentX));
+        const newY = Math.max(0, Math.min(100, startLayoutY + percentY));
+
+        const newLayout = { ...currentLayout, x: newX, y: newY };
+
+        if (elementType === "hook") {
+          onLayoutChange({ ...layout, hookLayout: newLayout });
+        } else if (elementType === "supporting") {
+          onLayoutChange({ ...layout, supportingLayout: newLayout });
+        } else if (elementType === "cta") {
+          onLayoutChange({ ...layout, ctaLayout: newLayout });
+        }
+      };
+
+      const onEnd = () => {
+        setIsDragging(false);
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onEnd);
+        window.removeEventListener("touchmove", onMove);
+        window.removeEventListener("touchend", onEnd);
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+      window.addEventListener("touchmove", onMove);
+      window.addEventListener("touchend", onEnd);
+    },
+    [hookLayout, supportingLayout, ctaLayout, layout, onLayoutChange, displaySize]
+  );
+
+  const updateElementLayout = (type: ElementType, updates: Partial<ElementLayout>) => {
+    if (type === "hook") {
+      onLayoutChange({ ...layout, hookLayout: { ...hookLayout, ...updates } });
+    } else if (type === "supporting") {
+      onLayoutChange({ ...layout, supportingLayout: { ...supportingLayout, ...updates } });
+    } else if (type === "cta") {
+      onLayoutChange({ ...layout, ctaLayout: { ...ctaLayout, ...updates } });
+    }
+  };
+
+  const getSelectedLayout = (): ElementLayout | null => {
+    if (selectedElement === "hook") return hookLayout;
+    if (selectedElement === "supporting") return supportingLayout;
+    if (selectedElement === "cta") return ctaLayout;
+    return null;
+  };
+
+  const getSelectedText = (): string => {
+    if (selectedElement === "hook") return hookLayout.editedText ?? textElements.hookText;
+    if (selectedElement === "supporting") return supportingLayout.editedText ?? textElements.supportingText;
+    if (selectedElement === "cta") return ctaLayout.editedText ?? textElements.ctaText;
+    return "";
+  };
+
+  const selectedLayout = getSelectedLayout();
+
+  const renderDraggableElement = (
+    type: ElementType,
+    elementLayout: ElementLayout,
+    text: string,
+    originalText: string
+  ) => {
+    if (!text && !originalText) return null;
+    const displayText = elementLayout.editedText ?? originalText;
+    if (!displayText) return null;
+
+    const isSelected = selectedElement === type;
+    const isEditing = editingText === type;
+    const style = elementLayout.style;
+    const bg = elementLayout.background;
+
+    const scaleFactor = displaySize.width / 1200;
+    const fontSize = Math.max(12, style.fontSize * scaleFactor);
+
+    return (
+      <div
+        key={type}
+        className={`absolute cursor-move select-none transition-shadow ${
+          isSelected ? "ring-2 ring-primary ring-offset-2" : ""
+        }`}
+        style={{
+          left: `${elementLayout.x}%`,
+          top: `${elementLayout.y}%`,
+          transform: "translate(-50%, -50%)",
+          zIndex: isSelected ? 20 : 10,
+        }}
+        onMouseDown={(e) => !isEditing && handleDrag(type, e)}
+        onTouchStart={(e) => !isEditing && handleDrag(type, e)}
+        onClick={(e) => {
+          e.stopPropagation();
+          setSelectedElement(type);
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          setEditingText(type);
+        }}
+        data-testid={`draggable-${type}`}
+      >
+        {bg.enabled && (
+          <div
+            className="absolute inset-0 -z-10"
+            style={{
+              backgroundColor: bg.color,
+              opacity: bg.opacity,
+              borderRadius: bg.borderRadius,
+              padding: `${bg.paddingY}px ${bg.paddingX}px`,
+              margin: `-${bg.paddingY}px -${bg.paddingX}px`,
+            }}
+          />
+        )}
+        {isEditing ? (
+          <Textarea
+            autoFocus
+            className="min-w-[200px] bg-background/90 text-foreground"
+            value={displayText}
+            onChange={(e) => updateElementLayout(type, { editedText: e.target.value })}
+            onBlur={() => setEditingText(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                setEditingText(null);
+              }
+            }}
+            data-testid={`input-edit-${type}`}
+          />
+        ) : (
+          <div
+            className="whitespace-pre-wrap"
+            style={{
+              fontFamily: style.fontFamily,
+              fontSize: `${fontSize}px`,
+              color: style.color,
+              textAlign: style.textAlign,
+              fontWeight: style.fontWeight === "bold" ? 700 : 400,
+              textShadow: "2px 2px 4px rgba(0,0,0,0.5)",
+              maxWidth: displaySize.width * 0.8,
+            }}
+          >
+            {displayText}
+          </div>
+        )}
+        {isSelected && !isEditing && (
+          <div className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Move className="h-3 w-3" />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex h-full w-full flex-col lg:flex-row">
+      <div className="relative flex-1 overflow-hidden bg-muted/20">
+        <div
+          ref={containerRef}
+          className="relative flex h-full w-full items-center justify-center p-4"
+          onClick={() => setSelectedElement(null)}
+        >
+          <div
+            className="relative overflow-hidden rounded-md shadow-lg"
+            style={{
+              width: displaySize.width,
+              height: displaySize.height,
+            }}
+          >
+            <img
+              src={background.url}
+              alt={background.name}
+              className="h-full w-full object-cover"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundColor: `rgba(0, 0, 0, ${layout.darkOverlayOpacity})`,
+              }}
+            />
+            {renderDraggableElement("hook", hookLayout, hookLayout.editedText || "", textElements.hookText)}
+            {renderDraggableElement("supporting", supportingLayout, supportingLayout.editedText || "", textElements.supportingText)}
+            {renderDraggableElement("cta", ctaLayout, ctaLayout.editedText || "", textElements.ctaText)}
+
+            {logo && (
+              <div
+                className="absolute"
+                style={{
+                  left: `${layout.logoLayout?.x || 90}%`,
+                  top: `${layout.logoLayout?.y || 90}%`,
+                  transform: "translate(-50%, -50%)",
+                }}
+              >
+                <img
+                  src={logo.url}
+                  alt="Logo"
+                  className="max-h-16 max-w-16 object-contain"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
+          <Button variant="outline" onClick={onCancel} data-testid="button-cancel-style">
+            <X className="mr-2 h-4 w-4" />
+            Cancel
+          </Button>
+          <Button onClick={onSave} data-testid="button-save-style">
+            <Check className="mr-2 h-4 w-4" />
+            Save Layout
+          </Button>
+        </div>
+      </div>
+
+      <aside className="w-full border-t lg:w-80 lg:border-l lg:border-t-0">
+        <ScrollArea className="h-full max-h-[300px] lg:max-h-full">
+          <div className="space-y-6 p-4">
+            <div>
+              <h3 className="mb-3 text-sm font-medium">Select Element</h3>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { type: "hook" as ElementType, label: "Hook Text" },
+                  { type: "supporting" as ElementType, label: "Supporting" },
+                  { type: "cta" as ElementType, label: "CTA" },
+                ].map(({ type, label }) => (
+                  <Button
+                    key={type}
+                    variant={selectedElement === type ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setSelectedElement(type)}
+                    data-testid={`button-select-element-${type}`}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {selectedElement && selectedElement !== "logo" && selectedLayout && (
+              <>
+                <Separator />
+
+                <div className="space-y-4">
+                  <h3 className="text-sm font-medium">Text Style</h3>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-muted-foreground">Font Family</Label>
+                    <Select
+                      value={selectedLayout.style.fontFamily}
+                      onValueChange={(value) =>
+                        updateElementLayout(selectedElement, {
+                          style: { ...selectedLayout.style, fontFamily: value },
+                        })
+                      }
+                    >
+                      <SelectTrigger data-testid="select-font-family">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {FONT_FAMILIES.map((font) => (
+                          <SelectItem key={font} value={font}>
+                            {font}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-muted-foreground">
+                      Font Size: {selectedLayout.style.fontSize}px
+                    </Label>
+                    <Slider
+                      value={[selectedLayout.style.fontSize]}
+                      min={12}
+                      max={120}
+                      step={1}
+                      onValueChange={([value]) =>
+                        updateElementLayout(selectedElement, {
+                          style: { ...selectedLayout.style, fontSize: value },
+                        })
+                      }
+                      data-testid="slider-font-size"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-muted-foreground">Text Color</Label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={selectedLayout.style.color}
+                        onChange={(e) =>
+                          updateElementLayout(selectedElement, {
+                            style: { ...selectedLayout.style, color: e.target.value },
+                          })
+                        }
+                        className="h-9 w-12 cursor-pointer rounded border"
+                        data-testid="input-text-color"
+                      />
+                      <Input
+                        value={selectedLayout.style.color}
+                        onChange={(e) =>
+                          updateElementLayout(selectedElement, {
+                            style: { ...selectedLayout.style, color: e.target.value },
+                          })
+                        }
+                        className="flex-1"
+                        data-testid="input-text-color-hex"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs text-muted-foreground">Alignment</Label>
+                    <div className="flex gap-1">
+                      {[
+                        { align: "left" as const, icon: AlignLeft },
+                        { align: "center" as const, icon: AlignCenter },
+                        { align: "right" as const, icon: AlignRight },
+                      ].map(({ align, icon: Icon }) => (
+                        <Button
+                          key={align}
+                          variant={selectedLayout.style.textAlign === align ? "default" : "outline"}
+                          size="icon"
+                          onClick={() =>
+                            updateElementLayout(selectedElement, {
+                              style: { ...selectedLayout.style, textAlign: align },
+                            })
+                          }
+                          data-testid={`button-align-${align}`}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant={selectedLayout.style.fontWeight === "bold" ? "default" : "outline"}
+                      size="icon"
+                      onClick={() =>
+                        updateElementLayout(selectedElement, {
+                          style: {
+                            ...selectedLayout.style,
+                            fontWeight: selectedLayout.style.fontWeight === "bold" ? "normal" : "bold",
+                          },
+                        })
+                      }
+                      data-testid="button-toggle-bold"
+                    >
+                      <Bold className="h-4 w-4" />
+                    </Button>
+                    <Label className="text-xs text-muted-foreground">Bold</Label>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-medium">Background Rectangle</h3>
+                    <Switch
+                      checked={selectedLayout.background.enabled}
+                      onCheckedChange={(checked) =>
+                        updateElementLayout(selectedElement, {
+                          background: { ...selectedLayout.background, enabled: checked },
+                        })
+                      }
+                      data-testid="switch-bg-enabled"
+                    />
+                  </div>
+
+                  {selectedLayout.background.enabled && (
+                    <>
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">Background Color</Label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={selectedLayout.background.color}
+                            onChange={(e) =>
+                              updateElementLayout(selectedElement, {
+                                background: { ...selectedLayout.background, color: e.target.value },
+                              })
+                            }
+                            className="h-9 w-12 cursor-pointer rounded border"
+                            data-testid="input-bg-color"
+                          />
+                          <Input
+                            value={selectedLayout.background.color}
+                            onChange={(e) =>
+                              updateElementLayout(selectedElement, {
+                                background: { ...selectedLayout.background, color: e.target.value },
+                              })
+                            }
+                            className="flex-1"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">
+                          Opacity: {Math.round(selectedLayout.background.opacity * 100)}%
+                        </Label>
+                        <Slider
+                          value={[selectedLayout.background.opacity]}
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          onValueChange={([value]) =>
+                            updateElementLayout(selectedElement, {
+                              background: { ...selectedLayout.background, opacity: value },
+                            })
+                          }
+                          data-testid="slider-bg-opacity"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">
+                          Padding: {selectedLayout.background.paddingX}px / {selectedLayout.background.paddingY}px
+                        </Label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Slider
+                            value={[selectedLayout.background.paddingX]}
+                            min={0}
+                            max={60}
+                            step={2}
+                            onValueChange={([value]) =>
+                              updateElementLayout(selectedElement, {
+                                background: { ...selectedLayout.background, paddingX: value },
+                              })
+                            }
+                          />
+                          <Slider
+                            value={[selectedLayout.background.paddingY]}
+                            min={0}
+                            max={40}
+                            step={2}
+                            onValueChange={([value]) =>
+                              updateElementLayout(selectedElement, {
+                                background: { ...selectedLayout.background, paddingY: value },
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">
+                          Border Radius: {selectedLayout.background.borderRadius}px
+                        </Label>
+                        <Slider
+                          value={[selectedLayout.background.borderRadius]}
+                          min={0}
+                          max={30}
+                          step={1}
+                          onValueChange={([value]) =>
+                            updateElementLayout(selectedElement, {
+                              background: { ...selectedLayout.background, borderRadius: value },
+                            })
+                          }
+                          data-testid="slider-bg-radius"
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <Separator />
+
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">
+                    Dark Overlay: {Math.round(layout.darkOverlayOpacity * 100)}%
+                  </Label>
+                  <Slider
+                    value={[layout.darkOverlayOpacity]}
+                    min={0}
+                    max={0.8}
+                    step={0.05}
+                    onValueChange={([value]) =>
+                      onLayoutChange({ ...layout, darkOverlayOpacity: value })
+                    }
+                    data-testid="slider-overlay-opacity"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </aside>
+    </div>
+  );
+}

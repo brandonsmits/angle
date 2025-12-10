@@ -1,13 +1,48 @@
 import { useState } from "react";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
 import { BackgroundUpload } from "@/components/BackgroundUpload";
 import { LogoUpload } from "@/components/LogoUpload";
 import { TextInputs } from "@/components/TextInputs";
 import { CanvasPreview } from "@/components/CanvasPreview";
 import { PermutationGallery } from "@/components/PermutationGallery";
+import { StyleEditor } from "@/components/StyleEditor";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import type { UploadedImage, TextElement, LogoPosition, TextQueues, DraftTexts } from "@shared/schema";
+import { Palette } from "lucide-react";
+import type { 
+  UploadedImage, 
+  TextElement, 
+  LogoPosition, 
+  TextQueues, 
+  DraftTexts,
+  AdLayout,
+  LayoutStore,
+} from "@shared/schema";
+import { getCombinationKey } from "@shared/schema";
+
+const DEFAULT_LAYOUT: AdLayout = {
+  hookLayout: {
+    x: 50,
+    y: 35,
+    style: { fontFamily: "Inter", fontSize: 48, color: "#ffffff", textAlign: "center", fontWeight: "bold" },
+    background: { enabled: false, color: "#000000", opacity: 0.5, paddingX: 20, paddingY: 10, borderRadius: 8 },
+  },
+  supportingLayout: {
+    x: 50,
+    y: 55,
+    style: { fontFamily: "Inter", fontSize: 24, color: "#ffffff", textAlign: "center", fontWeight: "normal" },
+    background: { enabled: false, color: "#000000", opacity: 0.5, paddingX: 20, paddingY: 10, borderRadius: 8 },
+  },
+  ctaLayout: {
+    x: 50,
+    y: 75,
+    style: { fontFamily: "Inter", fontSize: 20, color: "#ffffff", textAlign: "center", fontWeight: "bold" },
+    background: { enabled: true, color: "#2563eb", opacity: 1, paddingX: 30, paddingY: 12, borderRadius: 6 },
+  },
+  logoLayout: { x: 90, y: 90 },
+  darkOverlayOpacity: 0.4,
+};
 
 export default function Home() {
   const [backgrounds, setBackgrounds] = useState<UploadedImage[]>([]);
@@ -25,12 +60,48 @@ export default function Home() {
     ctas: [],
   });
 
+  const [isStyleMode, setIsStyleMode] = useState(false);
+  const [layoutStore, setLayoutStore] = useState<LayoutStore>({});
+  const [editingLayout, setEditingLayout] = useState<AdLayout>(DEFAULT_LAYOUT);
+
   const selectedBackground = backgrounds.find((bg) => bg.id === selectedBackgroundId) || null;
 
   const previewText: TextElement = {
     hookText: draftTexts.hookText || (textQueues.hooks.length > 0 ? textQueues.hooks[0].text : ""),
     supportingText: draftTexts.supportingText || (textQueues.supportingTexts.length > 0 ? textQueues.supportingTexts[0].text : ""),
     ctaText: draftTexts.ctaText || (textQueues.ctas.length > 0 ? textQueues.ctas[0].text : ""),
+  };
+
+  const getCurrentCombinationKey = () => {
+    const hookId = textQueues.hooks.length > 0 ? textQueues.hooks[0].id : null;
+    const supportingId = textQueues.supportingTexts.length > 0 ? textQueues.supportingTexts[0].id : null;
+    const ctaId = textQueues.ctas.length > 0 ? textQueues.ctas[0].id : null;
+    return getCombinationKey(hookId, supportingId, ctaId);
+  };
+
+  const enterStyleMode = () => {
+    if (!selectedBackground) return;
+    const combinationKey = getCurrentCombinationKey();
+    const existingLayout = layoutStore[selectedBackground.id]?.[combinationKey];
+    setEditingLayout(existingLayout || { ...DEFAULT_LAYOUT });
+    setIsStyleMode(true);
+  };
+
+  const saveLayout = () => {
+    if (!selectedBackground) return;
+    const combinationKey = getCurrentCombinationKey();
+    setLayoutStore((prev) => ({
+      ...prev,
+      [selectedBackground.id]: {
+        ...prev[selectedBackground.id],
+        [combinationKey]: editingLayout,
+      },
+    }));
+    setIsStyleMode(false);
+  };
+
+  const cancelStyleMode = () => {
+    setIsStyleMode(false);
   };
 
   return (
@@ -92,38 +163,67 @@ export default function Home() {
         </aside>
 
         <main className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex-1 overflow-hidden">
-            <CanvasPreview
+          {isStyleMode && selectedBackground ? (
+            <StyleEditor
               background={selectedBackground}
               textElements={previewText}
               logo={logo}
               logoPosition={logoPosition}
+              layout={editingLayout}
+              onLayoutChange={setEditingLayout}
+              onSave={saveLayout}
+              onCancel={cancelStyleMode}
             />
-          </div>
-
-          {backgrounds.length > 1 && (
-            <div className="flex-shrink-0 border-t bg-muted/30 px-4 py-3">
-              <div className="flex items-center gap-2 overflow-x-auto">
-                {backgrounds.map((bg) => (
-                  <button
-                    key={bg.id}
-                    className={`relative h-12 w-20 flex-shrink-0 overflow-hidden rounded-md transition-all ${
-                      selectedBackgroundId === bg.id
-                        ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
-                        : "opacity-60 hover:opacity-100"
-                    }`}
-                    onClick={() => setSelectedBackgroundId(bg.id)}
-                    data-testid={`button-select-background-${bg.id}`}
-                  >
-                    <img
-                      src={bg.url}
-                      alt={bg.name}
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-                ))}
+          ) : (
+            <>
+              <div className="flex-1 overflow-hidden">
+                <CanvasPreview
+                  background={selectedBackground}
+                  textElements={previewText}
+                  logo={logo}
+                  logoPosition={logoPosition}
+                />
               </div>
-            </div>
+
+              {selectedBackground && (
+                <div className="flex-shrink-0 border-t bg-muted/30 px-4 py-3">
+                  <div className="flex items-center justify-between gap-4">
+                    {backgrounds.length > 1 ? (
+                      <div className="flex items-center gap-2 overflow-x-auto">
+                        {backgrounds.map((bg) => (
+                          <button
+                            key={bg.id}
+                            className={`relative h-12 w-20 flex-shrink-0 overflow-hidden rounded-md transition-all ${
+                              selectedBackgroundId === bg.id
+                                ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                                : "opacity-60 hover:opacity-100"
+                            }`}
+                            onClick={() => setSelectedBackgroundId(bg.id)}
+                            data-testid={`button-select-background-${bg.id}`}
+                          >
+                            <img
+                              src={bg.url}
+                              alt={bg.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div />
+                    )}
+                    <Button
+                      variant="outline"
+                      onClick={enterStyleMode}
+                      data-testid="button-style-align"
+                    >
+                      <Palette className="mr-2 h-4 w-4" />
+                      Style & Align
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </main>
 
