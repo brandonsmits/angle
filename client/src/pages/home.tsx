@@ -147,10 +147,38 @@ export default function Home() {
     }
   };
 
+  const getAllCombinations = () => {
+    const hooks = textQueues.hooks.length > 0 
+      ? textQueues.hooks.map(h => ({ id: h.id, text: h.text }))
+      : [{ id: null as string | null, text: draftTexts.hookText || "Hook text" }];
+    const supportings = textQueues.supportingTexts.length > 0 
+      ? textQueues.supportingTexts.map(s => ({ id: s.id, text: s.text }))
+      : [{ id: null as string | null, text: draftTexts.supportingText || "Supporting text" }];
+    const ctas = textQueues.ctas.length > 0 
+      ? textQueues.ctas.map(c => ({ id: c.id, text: c.text }))
+      : [{ id: null as string | null, text: draftTexts.ctaText || "CTA" }];
+
+    const combinations: { hookId: string | null; supportingId: string | null; ctaId: string | null; key: string }[] = [];
+    for (const hook of hooks) {
+      for (const supporting of supportings) {
+        for (const cta of ctas) {
+          combinations.push({
+            hookId: hook.id,
+            supportingId: supporting.id,
+            ctaId: cta.id,
+            key: getCombinationKey(hook.id, supporting.id, cta.id),
+          });
+        }
+      }
+    }
+    return combinations;
+  };
+
   const saveLayout = () => {
     if (!selectedBackground) return;
     const current = editingCombinationRef.current;
     const combinationKey = getCombinationKey(current.hookId, current.supportingId, current.ctaId);
+    
     setLayoutStore((prev) => ({
       ...prev,
       [selectedBackground.id]: {
@@ -158,7 +186,39 @@ export default function Home() {
         [combinationKey]: editingLayout,
       },
     }));
-    setIsStyleMode(false);
+
+    const allCombinations = getAllCombinations();
+    const currentIndex = allCombinations.findIndex(c => c.key === combinationKey);
+    
+    if (currentIndex < allCombinations.length - 1) {
+      const nextCombo = allCombinations[currentIndex + 1];
+      handleCombinationChange(nextCombo.hookId, nextCombo.supportingId, nextCombo.ctaId);
+    } else {
+      const currentBgIndex = backgrounds.findIndex(bg => bg.id === selectedBackground.id);
+      if (currentBgIndex < backgrounds.length - 1) {
+        const nextBg = backgrounds[currentBgIndex + 1];
+        setSelectedBackgroundId(nextBg.id);
+        setIsStyleMode(false);
+        setTimeout(() => {
+          setIsStyleMode(true);
+          const firstCombo = allCombinations[0];
+          const newCombination = { hookId: firstCombo.hookId, supportingId: firstCombo.supportingId, ctaId: firstCombo.ctaId };
+          editingCombinationRef.current = newCombination;
+          setEditingCombination(newCombination);
+          const bgLayouts = layoutStore[nextBg.id];
+          const existingLayout = bgLayouts?.[firstCombo.key];
+          if (existingLayout) {
+            setEditingLayout(deepCloneLayout(existingLayout));
+          } else if (bgLayouts && Object.keys(bgLayouts).length > 0) {
+            setEditingLayout(deepCloneLayout(Object.values(bgLayouts)[0]));
+          } else {
+            setEditingLayout(deepCloneLayout(DEFAULT_LAYOUT));
+          }
+        }, 50);
+      } else {
+        setIsStyleMode(false);
+      }
+    }
   };
 
   const cancelStyleMode = () => {
