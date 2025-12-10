@@ -7,20 +7,20 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { renderAdToCanvas, loadImage } from "@/lib/renderAd";
-import type { UploadedImage, TextElement, LogoPosition, GeneratedAd, QueuedTextElement } from "@shared/schema";
+import type { UploadedImage, TextElement, LogoPosition, GeneratedAd, TextQueues, DraftTexts } from "@shared/schema";
 
 interface PermutationGalleryProps {
   backgrounds: UploadedImage[];
-  queuedTexts: QueuedTextElement[];
-  currentText: TextElement;
+  textQueues: TextQueues;
+  draftTexts: DraftTexts;
   logo: UploadedImage | null;
   logoPosition: LogoPosition;
 }
 
 export function PermutationGallery({
   backgrounds,
-  queuedTexts,
-  currentText,
+  textQueues,
+  draftTexts,
   logo,
   logoPosition,
 }: PermutationGalleryProps) {
@@ -31,18 +31,45 @@ export function PermutationGallery({
 
   const canGenerate = backgrounds.length > 0;
 
-  const getTextVariations = (): TextElement[] => {
-    if (queuedTexts.length > 0) {
-      return queuedTexts.map(({ hookText, supportingText, ctaText }) => ({
-        hookText,
-        supportingText,
-        ctaText,
-      }));
+  const getHooks = (): string[] => {
+    if (textQueues.hooks.length > 0) {
+      return textQueues.hooks.map((h) => h.text);
     }
-    if (currentText.hookText || currentText.supportingText || currentText.ctaText) {
-      return [currentText];
+    return [draftTexts.hookText || ""];
+  };
+
+  const getSupportingTexts = (): string[] => {
+    if (textQueues.supportingTexts.length > 0) {
+      return textQueues.supportingTexts.map((s) => s.text);
     }
-    return [{ hookText: "", supportingText: "", ctaText: "" }];
+    return [draftTexts.supportingText || ""];
+  };
+
+  const getCtas = (): string[] => {
+    if (textQueues.ctas.length > 0) {
+      return textQueues.ctas.map((c) => c.text);
+    }
+    return [draftTexts.ctaText || ""];
+  };
+
+  const generateTextCombinations = (): TextElement[] => {
+    const hooks = getHooks();
+    const supportingTexts = getSupportingTexts();
+    const ctas = getCtas();
+
+    const combinations: TextElement[] = [];
+    for (const hook of hooks) {
+      for (const supporting of supportingTexts) {
+        for (const cta of ctas) {
+          combinations.push({
+            hookText: hook,
+            supportingText: supporting,
+            ctaText: cta,
+          });
+        }
+      }
+    }
+    return combinations;
   };
 
   const handleGenerate = useCallback(async () => {
@@ -54,7 +81,7 @@ export function PermutationGallery({
 
     const newAds: GeneratedAd[] = [];
     const canvas = document.createElement("canvas");
-    const textVariations = getTextVariations();
+    const textCombinations = generateTextCombinations();
 
     let logoImg: HTMLImageElement | null = null;
     if (logo) {
@@ -69,7 +96,7 @@ export function PermutationGallery({
       try {
         const bgImg = await loadImage(bg.url);
 
-        for (const textEl of textVariations) {
+        for (const textEl of textCombinations) {
           renderAdToCanvas({
             canvas,
             backgroundImage: bgImg,
@@ -99,7 +126,7 @@ export function PermutationGallery({
     setGeneratedAds(newAds);
     setSelectedIds(new Set(newAds.map((ad) => ad.id)));
     setIsGenerating(false);
-  }, [canGenerate, backgrounds, queuedTexts, currentText, logo, logoPosition]);
+  }, [canGenerate, backgrounds, textQueues, draftTexts, logo, logoPosition]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -184,8 +211,11 @@ export function PermutationGallery({
     setIsDownloading(false);
   };
 
-  const textVariationCount = queuedTexts.length > 0 ? queuedTexts.length : 1;
-  const expectedPermutations = backgrounds.length * textVariationCount;
+  const hooksCount = Math.max(1, textQueues.hooks.length);
+  const supportingCount = Math.max(1, textQueues.supportingTexts.length);
+  const ctasCount = Math.max(1, textQueues.ctas.length);
+  const textCombinationCount = hooksCount * supportingCount * ctasCount;
+  const expectedPermutations = backgrounds.length * textCombinationCount;
 
   return (
     <div className="flex h-full flex-col">
@@ -218,8 +248,7 @@ export function PermutationGallery({
 
         {canGenerate && (
           <p className="text-center text-xs text-muted-foreground">
-            {backgrounds.length} background{backgrounds.length !== 1 ? "s" : ""} x{" "}
-            {textVariationCount} text variation{textVariationCount !== 1 ? "s" : ""}
+            {backgrounds.length} bg × {hooksCount} hooks × {supportingCount} supporting × {ctasCount} CTAs
           </p>
         )}
       </div>

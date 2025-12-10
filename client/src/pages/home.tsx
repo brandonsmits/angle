@@ -201,8 +201,8 @@ export default function Home() {
             <div className="mt-4">
               <PermutationGallery
                 backgrounds={backgrounds}
-                queuedTexts={queuedTexts}
-                currentText={currentText}
+                textQueues={textQueues}
+                draftTexts={draftTexts}
                 logo={logo}
                 logoPosition={logoPosition}
               />
