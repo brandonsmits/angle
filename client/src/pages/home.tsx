@@ -7,24 +7,31 @@ import { TextInputs } from "@/components/TextInputs";
 import { CanvasPreview } from "@/components/CanvasPreview";
 import { PermutationGallery } from "@/components/PermutationGallery";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import type { UploadedImage, TextElement, LogoPosition, QueuedTextElement } from "@shared/schema";
+import type { UploadedImage, TextElement, LogoPosition, TextQueues, DraftTexts } from "@shared/schema";
 
 export default function Home() {
   const [backgrounds, setBackgrounds] = useState<UploadedImage[]>([]);
   const [selectedBackgroundId, setSelectedBackgroundId] = useState<string | null>(null);
   const [logo, setLogo] = useState<UploadedImage | null>(null);
   const [logoPosition, setLogoPosition] = useState<LogoPosition>("bottom-right");
-  const [currentText, setCurrentText] = useState<TextElement>({
+  const [draftTexts, setDraftTexts] = useState<DraftTexts>({
     hookText: "",
     supportingText: "",
     ctaText: "",
   });
-  const [queuedTexts, setQueuedTexts] = useState<QueuedTextElement[]>([]);
+  const [textQueues, setTextQueues] = useState<TextQueues>({
+    hooks: [],
+    supportingTexts: [],
+    ctas: [],
+  });
 
   const selectedBackground = backgrounds.find((bg) => bg.id === selectedBackgroundId) || null;
 
-  const hasCurrentContent = currentText.hookText || currentText.supportingText || currentText.ctaText;
-  const previewText = hasCurrentContent ? currentText : (queuedTexts.length > 0 ? queuedTexts[queuedTexts.length - 1] : currentText);
+  const previewText: TextElement = {
+    hookText: draftTexts.hookText || (textQueues.hooks.length > 0 ? textQueues.hooks[0].text : ""),
+    supportingText: draftTexts.supportingText || (textQueues.supportingTexts.length > 0 ? textQueues.supportingTexts[0].text : ""),
+    ctaText: draftTexts.ctaText || (textQueues.ctas.length > 0 ? textQueues.ctas[0].text : ""),
+  };
 
   return (
     <div className="flex h-screen w-full flex-col bg-background">
@@ -66,10 +73,10 @@ export default function Home() {
               <Separator />
 
               <TextInputs
-                currentText={currentText}
-                onCurrentTextChange={setCurrentText}
-                queuedTexts={queuedTexts}
-                onQueuedTextsChange={setQueuedTexts}
+                draftTexts={draftTexts}
+                onDraftTextsChange={setDraftTexts}
+                textQueues={textQueues}
+                onTextQueuesChange={setTextQueues}
               />
 
               <Separator />
@@ -123,8 +130,8 @@ export default function Home() {
         <aside className="hidden w-72 flex-shrink-0 border-l xl:block">
           <PermutationGallery
             backgrounds={backgrounds}
-            queuedTexts={queuedTexts}
-            currentText={currentText}
+            textQueues={textQueues}
+            draftTexts={draftTexts}
             logo={logo}
             logoPosition={logoPosition}
           />
@@ -159,10 +166,10 @@ export default function Home() {
               />
               <Separator />
               <TextInputs
-                currentText={currentText}
-                onCurrentTextChange={setCurrentText}
-                queuedTexts={queuedTexts}
-                onQueuedTextsChange={setQueuedTexts}
+                draftTexts={draftTexts}
+                onDraftTextsChange={setDraftTexts}
+                textQueues={textQueues}
+                onTextQueuesChange={setTextQueues}
               />
               <Separator />
               <LogoUpload
