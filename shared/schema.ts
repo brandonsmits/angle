@@ -1,18 +1,48 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export const textElementSchema = z.object({
+  hookText: z.string().max(100).default(""),
+  supportingText: z.string().max(200).default(""),
+  ctaText: z.string().max(50).default(""),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export type TextElement = z.infer<typeof textElementSchema>;
+
+export const logoPositionSchema = z.enum([
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right",
+]);
+
+export type LogoPosition = z.infer<typeof logoPositionSchema>;
+
+export const adConfigSchema = z.object({
+  textElements: textElementSchema,
+  logoPosition: logoPositionSchema.default("bottom-right"),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export type AdConfig = z.infer<typeof adConfigSchema>;
+
+export interface UploadedImage {
+  id: string;
+  url: string;
+  name: string;
+  file?: File;
+}
+
+export interface GeneratedAd {
+  id: string;
+  backgroundId: string;
+  backgroundUrl: string;
+  textElements: TextElement;
+  logoUrl: string | null;
+  logoPosition: LogoPosition;
+  dataUrl?: string;
+}
+
+export const uploadResponseSchema = z.object({
+  uploadURL: z.string(),
+});
+
+export type UploadResponse = z.infer<typeof uploadResponseSchema>;
