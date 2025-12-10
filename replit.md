@@ -98,10 +98,23 @@ Accessible via the "Style & Align" button when a background is selected. Feature
 - Combination selector appears when multiple items are in queues
 - Layouts persist in layoutStore keyed by backgroundId + combinationKey
 
+**Permutation Navigator**:
+- Left sidebar in Style mode shows all text combinations for the selected background
+- Each permutation displays truncated hook, supporting text, and CTA badge
+- Green checkmark indicates combinations that have been styled
+- Click any permutation to switch and style it
+
+**Smart Styling Defaults**:
+- When switching between permutations on the same background, styling carries over
+- Logo positioning, dark overlay, and text positions are preserved
+- Uses deep cloning to ensure all layout properties transfer correctly
+- New combinations inherit settings from any previously styled combination on the same background
+
 **Technical Implementation**:
-- `StyleEditor.tsx`: WYSIWYG editor component with draggable elements
+- `StyleEditor.tsx`: WYSIWYG editor component with draggable elements and permutation navigator
 - `layoutStore` state in home.tsx: Maps backgroundId → combinationKey → AdLayout
 - `editingCombinationRef`: Ref-based tracking for race-condition-free saves
+- `deepCloneLayout`: Ensures full layout (including logo, overlay) carries over
 - `renderAd.ts`: Applies saved layouts when generating final ads
 
 ### Database Schema
