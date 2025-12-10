@@ -31,6 +31,7 @@ import type {
   LogoPosition,
   AdLayout,
   ElementLayout,
+  TextQueues,
 } from "@shared/schema";
 
 interface StyleEditorProps {
@@ -42,6 +43,13 @@ interface StyleEditorProps {
   onLayoutChange: (layout: AdLayout) => void;
   onSave: () => void;
   onCancel: () => void;
+  textQueues: TextQueues;
+  editingCombination: {
+    hookId: string | null;
+    supportingId: string | null;
+    ctaId: string | null;
+  };
+  onCombinationChange: (hookId: string | null, supportingId: string | null, ctaId: string | null) => void;
 }
 
 type ElementType = "hook" | "supporting" | "cta" | "logo";
@@ -125,6 +133,9 @@ export function StyleEditor({
   onLayoutChange,
   onSave,
   onCancel,
+  textQueues,
+  editingCombination,
+  onCombinationChange,
 }: StyleEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedElement, setSelectedElement] = useState<ElementType | null>("hook");
@@ -419,6 +430,79 @@ export function StyleEditor({
       <aside className="w-full border-t lg:w-80 lg:border-l lg:border-t-0">
         <ScrollArea className="h-full max-h-[300px] lg:max-h-full">
           <div className="space-y-6 p-4">
+            {(textQueues.hooks.length > 1 || textQueues.supportingTexts.length > 1 || textQueues.ctas.length > 1) && (
+              <div className="space-y-3">
+                <h3 className="text-sm font-medium">Text Combination</h3>
+                <p className="text-xs text-muted-foreground">Select which text combination to style</p>
+                {textQueues.hooks.length > 1 && editingCombination.hookId && (
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Hook</Label>
+                    <Select
+                      value={editingCombination.hookId}
+                      onValueChange={(value) => onCombinationChange(
+                        value,
+                        editingCombination.supportingId,
+                        editingCombination.ctaId
+                      )}
+                    >
+                      <SelectTrigger data-testid="select-combination-hook">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {textQueues.hooks.map((h) => (
+                          <SelectItem key={h.id} value={h.id}>{h.text.substring(0, 30)}{h.text.length > 30 ? "..." : ""}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                {textQueues.supportingTexts.length > 1 && editingCombination.supportingId && (
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Supporting</Label>
+                    <Select
+                      value={editingCombination.supportingId}
+                      onValueChange={(value) => onCombinationChange(
+                        editingCombination.hookId,
+                        value,
+                        editingCombination.ctaId
+                      )}
+                    >
+                      <SelectTrigger data-testid="select-combination-supporting">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {textQueues.supportingTexts.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>{s.text.substring(0, 30)}{s.text.length > 30 ? "..." : ""}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                {textQueues.ctas.length > 1 && editingCombination.ctaId && (
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">CTA</Label>
+                    <Select
+                      value={editingCombination.ctaId}
+                      onValueChange={(value) => onCombinationChange(
+                        editingCombination.hookId,
+                        editingCombination.supportingId,
+                        value
+                      )}
+                    >
+                      <SelectTrigger data-testid="select-combination-cta">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {textQueues.ctas.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>{c.text.substring(0, 30)}{c.text.length > 30 ? "..." : ""}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                <Separator />
+              </div>
+            )}
             <div>
               <h3 className="mb-3 text-sm font-medium">Select Element</h3>
               <div className="flex flex-wrap gap-2">

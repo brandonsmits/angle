@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -63,8 +63,35 @@ export default function Home() {
   const [isStyleMode, setIsStyleMode] = useState(false);
   const [layoutStore, setLayoutStore] = useState<LayoutStore>({});
   const [editingLayout, setEditingLayout] = useState<AdLayout>(DEFAULT_LAYOUT);
+  const [editingCombination, setEditingCombination] = useState<{
+    hookId: string | null;
+    supportingId: string | null;
+    ctaId: string | null;
+  }>({ hookId: null, supportingId: null, ctaId: null });
+  
+  const editingCombinationRef = useRef(editingCombination);
+  useEffect(() => {
+    editingCombinationRef.current = editingCombination;
+  }, [editingCombination]);
 
   const selectedBackground = backgrounds.find((bg) => bg.id === selectedBackgroundId) || null;
+
+  const getEditingText = (): TextElement => {
+    const hook = editingCombination.hookId 
+      ? textQueues.hooks.find(h => h.id === editingCombination.hookId)?.text 
+      : draftTexts.hookText;
+    const supporting = editingCombination.supportingId 
+      ? textQueues.supportingTexts.find(s => s.id === editingCombination.supportingId)?.text 
+      : draftTexts.supportingText;
+    const cta = editingCombination.ctaId 
+      ? textQueues.ctas.find(c => c.id === editingCombination.ctaId)?.text 
+      : draftTexts.ctaText;
+    return {
+      hookText: hook || "",
+      supportingText: supporting || "",
+      ctaText: cta || "",
+    };
+  };
 
   const previewText: TextElement = {
     hookText: draftTexts.hookText || (textQueues.hooks.length > 0 ? textQueues.hooks[0].text : ""),
@@ -72,24 +99,36 @@ export default function Home() {
     ctaText: draftTexts.ctaText || (textQueues.ctas.length > 0 ? textQueues.ctas[0].text : ""),
   };
 
-  const getCurrentCombinationKey = () => {
-    const hookId = textQueues.hooks.length > 0 ? textQueues.hooks[0].id : null;
-    const supportingId = textQueues.supportingTexts.length > 0 ? textQueues.supportingTexts[0].id : null;
-    const ctaId = textQueues.ctas.length > 0 ? textQueues.ctas[0].id : null;
-    return getCombinationKey(hookId, supportingId, ctaId);
-  };
-
   const enterStyleMode = () => {
     if (!selectedBackground) return;
-    const combinationKey = getCurrentCombinationKey();
+    const initialHookId = textQueues.hooks.length > 0 ? textQueues.hooks[0].id : null;
+    const initialSupportingId = textQueues.supportingTexts.length > 0 ? textQueues.supportingTexts[0].id : null;
+    const initialCtaId = textQueues.ctas.length > 0 ? textQueues.ctas[0].id : null;
+    
+    const newCombination = { hookId: initialHookId, supportingId: initialSupportingId, ctaId: initialCtaId };
+    editingCombinationRef.current = newCombination;
+    setEditingCombination(newCombination);
+    
+    const combinationKey = getCombinationKey(initialHookId, initialSupportingId, initialCtaId);
     const existingLayout = layoutStore[selectedBackground.id]?.[combinationKey];
     setEditingLayout(existingLayout || { ...DEFAULT_LAYOUT });
     setIsStyleMode(true);
   };
 
+  const handleCombinationChange = (hookId: string | null, supportingId: string | null, ctaId: string | null) => {
+    if (!selectedBackground) return;
+    const newCombination = { hookId, supportingId, ctaId };
+    editingCombinationRef.current = newCombination;
+    setEditingCombination(newCombination);
+    const combinationKey = getCombinationKey(hookId, supportingId, ctaId);
+    const existingLayout = layoutStore[selectedBackground.id]?.[combinationKey];
+    setEditingLayout(existingLayout || { ...DEFAULT_LAYOUT });
+  };
+
   const saveLayout = () => {
     if (!selectedBackground) return;
-    const combinationKey = getCurrentCombinationKey();
+    const current = editingCombinationRef.current;
+    const combinationKey = getCombinationKey(current.hookId, current.supportingId, current.ctaId);
     setLayoutStore((prev) => ({
       ...prev,
       [selectedBackground.id]: {
@@ -166,13 +205,16 @@ export default function Home() {
           {isStyleMode && selectedBackground ? (
             <StyleEditor
               background={selectedBackground}
-              textElements={previewText}
+              textElements={getEditingText()}
               logo={logo}
               logoPosition={logoPosition}
               layout={editingLayout}
               onLayoutChange={setEditingLayout}
               onSave={saveLayout}
               onCancel={cancelStyleMode}
+              textQueues={textQueues}
+              editingCombination={editingCombination}
+              onCombinationChange={handleCombinationChange}
             />
           ) : (
             <>
