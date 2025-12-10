@@ -8,6 +8,64 @@ export const textElementSchema = z.object({
 
 export type TextElement = z.infer<typeof textElementSchema>;
 
+export const textStyleSchema = z.object({
+  fontFamily: z.string().default("Inter"),
+  fontSize: z.number().min(8).max(200).default(48),
+  color: z.string().default("#ffffff"),
+  textAlign: z.enum(["left", "center", "right"]).default("center"),
+  fontWeight: z.enum(["normal", "bold"]).default("bold"),
+});
+
+export type TextStyle = z.infer<typeof textStyleSchema>;
+
+export const textBackgroundStyleSchema = z.object({
+  enabled: z.boolean().default(false),
+  color: z.string().default("#000000"),
+  opacity: z.number().min(0).max(1).default(0.5),
+  paddingX: z.number().min(0).max(100).default(20),
+  paddingY: z.number().min(0).max(100).default(10),
+  borderRadius: z.number().min(0).max(50).default(8),
+});
+
+export type TextBackgroundStyle = z.infer<typeof textBackgroundStyleSchema>;
+
+export const elementLayoutSchema = z.object({
+  x: z.number().min(0).max(100).default(50),
+  y: z.number().min(0).max(100).default(50),
+  style: textStyleSchema.default({}),
+  background: textBackgroundStyleSchema.default({}),
+  editedText: z.string().optional(),
+});
+
+export type ElementLayout = z.infer<typeof elementLayoutSchema>;
+
+export const adLayoutSchema = z.object({
+  hookLayout: elementLayoutSchema.default({ y: 35 }),
+  supportingLayout: elementLayoutSchema.default({ y: 55 }),
+  ctaLayout: elementLayoutSchema.default({ y: 75 }),
+  logoLayout: z.object({
+    x: z.number().min(0).max(100).default(90),
+    y: z.number().min(0).max(100).default(90),
+  }).default({}),
+  darkOverlayOpacity: z.number().min(0).max(1).default(0.4),
+});
+
+export type AdLayout = z.infer<typeof adLayoutSchema>;
+
+export interface LayoutStore {
+  [backgroundId: string]: {
+    [combinationKey: string]: AdLayout;
+  };
+}
+
+export function getCombinationKey(
+  hookId: string | null,
+  supportingId: string | null,
+  ctaId: string | null
+): string {
+  return `${hookId || "draft"}_${supportingId || "draft"}_${ctaId || "draft"}`;
+}
+
 export interface QueuedTextItem {
   id: string;
   text: string;
