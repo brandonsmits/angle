@@ -43,15 +43,31 @@ All ad generation happens client-side using the HTML5 Canvas API (`client/src/li
 
 ### Data Flow
 1. Users upload images locally (stored as blob URLs)
-2. Text variations can be queued for batch permutation generation
-3. Canvas renders preview in real-time (showing draft text or last queued)
-4. Generation creates all permutations: backgrounds × text variations
+2. Text elements (hooks, supporting texts, CTAs) are queued independently
+3. Canvas renders preview in real-time (showing draft text when queues are empty)
+4. Generation creates Cartesian product: backgrounds × hooks × supportingTexts × CTAs
 5. Generated ads exported as data URLs
 6. Batch export creates ZIP file using JSZip
 
+### Independent Text Queuing System
+Each text element type has its own queue, managed in `TextInputs.tsx`:
+- **Hooks Queue**: Headlines/attention-grabbers (up to 100 characters each)
+- **Supporting Texts Queue**: Secondary text (up to 200 characters each)
+- **CTAs Queue**: Call-to-action buttons (up to 50 characters each)
+
+Each queue has:
+- Dedicated input field with add button
+- Visual badges showing queued items with remove buttons
+- Independent management (add/remove doesn't affect other queues)
+
+**Permutation Formula**: Total ads = backgrounds × hooks × supportingTexts × CTAs
+Example: 2 backgrounds × 3 hooks × 2 supporting × 2 CTAs = 24 unique ads
+
+**Note on Responsive Layout**: The TextInputs component renders twice (desktop sidebar + mobile accordion), which may cause duplicate data-testids in automated testing. This is expected behavior.
+
 ### Key Features
-- **Multi-variation text queuing**: Add multiple hook/supporting/CTA combinations
-- **Permutation generation**: Automatically creates all background × text combinations
+- **Independent text queuing**: Queue hooks, supporting texts, and CTAs separately
+- **Cartesian product generation**: Creates all possible combinations automatically
 - **Real-time preview**: Canvas updates as you type or change settings
 - **Batch selection/download**: Select individual ads or use select-all for ZIP export
 - **Dark mode**: Full theme support via ThemeProvider
