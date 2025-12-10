@@ -43,10 +43,18 @@ All ad generation happens client-side using the HTML5 Canvas API (`client/src/li
 
 ### Data Flow
 1. Users upload images locally (stored as blob URLs)
-2. Text and configuration stored in React state
-3. Canvas renders preview in real-time
-4. Generated ads exported as data URLs
-5. Batch export creates ZIP file using JSZip
+2. Text variations can be queued for batch permutation generation
+3. Canvas renders preview in real-time (showing draft text or last queued)
+4. Generation creates all permutations: backgrounds × text variations
+5. Generated ads exported as data URLs
+6. Batch export creates ZIP file using JSZip
+
+### Key Features
+- **Multi-variation text queuing**: Add multiple hook/supporting/CTA combinations
+- **Permutation generation**: Automatically creates all background × text combinations
+- **Real-time preview**: Canvas updates as you type or change settings
+- **Batch selection/download**: Select individual ads or use select-all for ZIP export
+- **Dark mode**: Full theme support via ThemeProvider
 
 ### Database Schema
 The schema (`shared/schema.ts`) defines Zod validation schemas for:
