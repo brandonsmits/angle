@@ -7,7 +7,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { renderAdToCanvas, loadImage } from "@/lib/renderAd";
-import type { UploadedImage, TextElement, LogoPosition, GeneratedAd, TextQueues, DraftTexts } from "@shared/schema";
+import type { UploadedImage, TextElement, LogoPosition, GeneratedAd, TextQueues, DraftTexts, LayoutStore, AdLayout } from "@shared/schema";
+import { getCombinationKey } from "@shared/schema";
 
 interface PermutationGalleryProps {
   backgrounds: UploadedImage[];
@@ -15,6 +16,14 @@ interface PermutationGalleryProps {
   draftTexts: DraftTexts;
   logo: UploadedImage | null;
   logoPosition: LogoPosition;
+  layoutStore?: LayoutStore;
+}
+
+interface CombinationWithKey {
+  textElement: TextElement;
+  hookId: string | null;
+  supportingId: string | null;
+  ctaId: string | null;
 }
 
 export function PermutationGallery({
@@ -23,6 +32,7 @@ export function PermutationGallery({
   draftTexts,
   logo,
   logoPosition,
+  layoutStore = {},
 }: PermutationGalleryProps) {
   const [generatedAds, setGeneratedAds] = useState<GeneratedAd[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -31,40 +41,32 @@ export function PermutationGallery({
 
   const canGenerate = backgrounds.length > 0;
 
-  const getHooks = (): string[] => {
-    if (textQueues.hooks.length > 0) {
-      return textQueues.hooks.map((h) => h.text);
-    }
-    return [draftTexts.hookText || ""];
-  };
+  const generateTextCombinationsWithKeys = (): CombinationWithKey[] => {
+    const hooksWithIds = textQueues.hooks.length > 0 
+      ? textQueues.hooks.map((h) => ({ text: h.text, id: h.id }))
+      : [{ text: draftTexts.hookText || "", id: null as string | null }];
+    
+    const supportingWithIds = textQueues.supportingTexts.length > 0
+      ? textQueues.supportingTexts.map((s) => ({ text: s.text, id: s.id }))
+      : [{ text: draftTexts.supportingText || "", id: null as string | null }];
+    
+    const ctasWithIds = textQueues.ctas.length > 0
+      ? textQueues.ctas.map((c) => ({ text: c.text, id: c.id }))
+      : [{ text: draftTexts.ctaText || "", id: null as string | null }];
 
-  const getSupportingTexts = (): string[] => {
-    if (textQueues.supportingTexts.length > 0) {
-      return textQueues.supportingTexts.map((s) => s.text);
-    }
-    return [draftTexts.supportingText || ""];
-  };
-
-  const getCtas = (): string[] => {
-    if (textQueues.ctas.length > 0) {
-      return textQueues.ctas.map((c) => c.text);
-    }
-    return [draftTexts.ctaText || ""];
-  };
-
-  const generateTextCombinations = (): TextElement[] => {
-    const hooks = getHooks();
-    const supportingTexts = getSupportingTexts();
-    const ctas = getCtas();
-
-    const combinations: TextElement[] = [];
-    for (const hook of hooks) {
-      for (const supporting of supportingTexts) {
-        for (const cta of ctas) {
+    const combinations: CombinationWithKey[] = [];
+    for (const hook of hooksWithIds) {
+      for (const supporting of supportingWithIds) {
+        for (const cta of ctasWithIds) {
           combinations.push({
-            hookText: hook,
-            supportingText: supporting,
-            ctaText: cta,
+            textElement: {
+              hookText: hook.text,
+              supportingText: supporting.text,
+              ctaText: cta.text,
+            },
+            hookId: hook.id,
+            supportingId: supporting.id,
+            ctaId: cta.id,
           });
         }
       }
@@ -81,7 +83,7 @@ export function PermutationGallery({
 
     const newAds: GeneratedAd[] = [];
     const canvas = document.createElement("canvas");
-    const textCombinations = generateTextCombinations();
+    const textCombinations = generateTextCombinationsWithKeys();
 
     let logoImg: HTMLImageElement | null = null;
     if (logo) {
@@ -96,13 +98,17 @@ export function PermutationGallery({
       try {
         const bgImg = await loadImage(bg.url);
 
-        for (const textEl of textCombinations) {
+        for (const combo of textCombinations) {
+          const combinationKey = getCombinationKey(combo.hookId, combo.supportingId, combo.ctaId);
+          const layout = layoutStore[bg.id]?.[combinationKey];
+
           renderAdToCanvas({
             canvas,
             backgroundImage: bgImg,
             logoImage: logoImg,
-            textElements: textEl,
+            textElements: combo.textElement,
             logoPosition,
+            layout,
           });
 
           const dataUrl = canvas.toDataURL("image/png");
@@ -111,7 +117,7 @@ export function PermutationGallery({
             id: crypto.randomUUID(),
             backgroundId: bg.id,
             backgroundUrl: bg.url,
-            textElements: { ...textEl },
+            textElements: { ...combo.textElement },
             logoUrl: logo?.url || null,
             logoPosition,
             dataUrl,
@@ -126,7 +132,7 @@ export function PermutationGallery({
     setGeneratedAds(newAds);
     setSelectedIds(new Set(newAds.map((ad) => ad.id)));
     setIsGenerating(false);
-  }, [canGenerate, backgrounds, textQueues, draftTexts, logo, logoPosition]);
+  }, [canGenerate, backgrounds, textQueues, draftTexts, logo, logoPosition, layoutStore]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {

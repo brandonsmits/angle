@@ -1,4 +1,4 @@
-import type { TextElement, LogoPosition } from "@shared/schema";
+import type { TextElement, LogoPosition, AdLayout, ElementLayout } from "@shared/schema";
 
 export interface RenderAdOptions {
   canvas: HTMLCanvasElement;
@@ -6,6 +6,7 @@ export interface RenderAdOptions {
   logoImage: HTMLImageElement | null;
   textElements: TextElement;
   logoPosition: LogoPosition;
+  layout?: AdLayout;
 }
 
 export function renderAdToCanvas({
@@ -14,6 +15,7 @@ export function renderAdToCanvas({
   logoImage,
   textElements,
   logoPosition,
+  layout,
 }: RenderAdOptions): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -42,75 +44,75 @@ export function renderAdToCanvas({
   const height = canvas.height;
   const padding = Math.min(width, height) * 0.06;
 
-  ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+  const overlayOpacity = layout?.darkOverlayOpacity ?? 0.4;
+  ctx.fillStyle = `rgba(0, 0, 0, ${overlayOpacity})`;
   ctx.fillRect(0, 0, width, height);
 
-  const hookFontSize = Math.max(24, Math.min(72, width * 0.05));
-  const supportFontSize = Math.max(14, Math.min(36, width * 0.025));
-  const ctaFontSize = Math.max(16, Math.min(28, width * 0.022));
+  const hookText = layout?.hookLayout?.editedText ?? textElements.hookText;
+  const supportingText = layout?.supportingLayout?.editedText ?? textElements.supportingText;
+  const ctaText = layout?.ctaLayout?.editedText ?? textElements.ctaText;
 
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  if (textElements.hookText) {
-    ctx.font = `bold ${hookFontSize}px Inter, sans-serif`;
-    ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetX = 2;
-    ctx.shadowOffsetY = 2;
-
-    const maxWidth = width - padding * 2;
-    const lines = wrapText(ctx, textElements.hookText, maxWidth);
-    const lineHeight = hookFontSize * 1.2;
-    const totalHeight = lines.length * lineHeight;
-    let y = height * 0.35 - totalHeight / 2;
-
-    lines.forEach((line) => {
-      ctx.fillText(line, width / 2, y);
-      y += lineHeight;
+  if (hookText) {
+    renderTextElement(ctx, hookText, width, height, padding, layout?.hookLayout, {
+      defaultFontSize: Math.max(24, Math.min(72, width * 0.05)),
+      defaultY: 0.35,
+      defaultFontWeight: "bold",
+      defaultColor: "#ffffff",
+      addShadow: true,
     });
   }
 
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 0;
-
-  if (textElements.supportingText) {
-    ctx.font = `${supportFontSize}px Inter, sans-serif`;
-    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-
-    const maxWidth = width - padding * 4;
-    const lines = wrapText(ctx, textElements.supportingText, maxWidth);
-    const lineHeight = supportFontSize * 1.4;
-    let y = height * 0.55;
-
-    lines.forEach((line) => {
-      ctx.fillText(line, width / 2, y);
-      y += lineHeight;
+  if (supportingText) {
+    renderTextElement(ctx, supportingText, width, height, padding, layout?.supportingLayout, {
+      defaultFontSize: Math.max(14, Math.min(36, width * 0.025)),
+      defaultY: 0.55,
+      defaultFontWeight: "normal",
+      defaultColor: "rgba(255, 255, 255, 0.9)",
+      addShadow: false,
     });
   }
 
-  if (textElements.ctaText) {
-    const ctaPadX = ctaFontSize * 1.5;
-    const ctaPadY = ctaFontSize * 0.6;
+  if (ctaText) {
+    const ctaLayout = layout?.ctaLayout;
+    const style = ctaLayout?.style;
+    const bg = ctaLayout?.background;
 
-    ctx.font = `600 ${ctaFontSize}px Inter, sans-serif`;
-    const textWidth = ctx.measureText(textElements.ctaText).width;
-    const btnWidth = textWidth + ctaPadX * 2;
-    const btnHeight = ctaFontSize + ctaPadY * 2;
-    const btnX = (width - btnWidth) / 2;
-    const btnY = height * 0.75;
+    const ctaFontSize = style?.fontSize ?? Math.max(16, Math.min(28, width * 0.022));
+    const fontFamily = style?.fontFamily ?? "Inter";
+    const fontWeight = style?.fontWeight === "bold" ? "700" : "600";
+    const textColor = style?.color ?? "#ffffff";
 
-    ctx.fillStyle = "#2563eb";
-    roundRect(ctx, btnX, btnY, btnWidth, btnHeight, 6);
-    ctx.fill();
+    ctx.font = `${fontWeight} ${ctaFontSize}px ${fontFamily}, sans-serif`;
+    const textWidth = ctx.measureText(ctaText).width;
 
-    ctx.fillStyle = "#ffffff";
+    const bgEnabled = bg?.enabled ?? true;
+    const bgColor = bg?.color ?? "#2563eb";
+    const bgOpacity = bg?.opacity ?? 1;
+    const padX = bg?.paddingX ?? ctaFontSize * 1.5;
+    const padY = bg?.paddingY ?? ctaFontSize * 0.6;
+    const borderRadius = bg?.borderRadius ?? 6;
+
+    const btnWidth = textWidth + padX * 2;
+    const btnHeight = ctaFontSize + padY * 2;
+
+    const xPercent = ctaLayout?.x ?? 50;
+    const yPercent = ctaLayout?.y ?? 75;
+    const btnX = (width * xPercent / 100) - btnWidth / 2;
+    const btnY = (height * yPercent / 100) - btnHeight / 2;
+
+    if (bgEnabled) {
+      ctx.save();
+      ctx.globalAlpha = bgOpacity;
+      ctx.fillStyle = bgColor;
+      roundRect(ctx, btnX, btnY, btnWidth, btnHeight, borderRadius);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = textColor;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(textElements.ctaText, width / 2, btnY + btnHeight / 2);
+    ctx.fillText(ctaText, width * xPercent / 100, height * yPercent / 100);
   }
 
   if (logoImage) {
@@ -127,27 +129,141 @@ export function renderAdToCanvas({
     let logoX = 0;
     let logoY = 0;
 
-    switch (logoPosition) {
-      case "top-left":
-        logoX = padding;
-        logoY = padding;
-        break;
-      case "top-right":
-        logoX = width - logoWidth - padding;
-        logoY = padding;
-        break;
-      case "bottom-left":
-        logoX = padding;
-        logoY = height - logoHeight - padding;
-        break;
-      case "bottom-right":
-        logoX = width - logoWidth - padding;
-        logoY = height - logoHeight - padding;
-        break;
+    if (layout?.logoLayout) {
+      logoX = (width * layout.logoLayout.x / 100) - logoWidth / 2;
+      logoY = (height * layout.logoLayout.y / 100) - logoHeight / 2;
+    } else {
+      switch (logoPosition) {
+        case "top-left":
+          logoX = padding;
+          logoY = padding;
+          break;
+        case "top-right":
+          logoX = width - logoWidth - padding;
+          logoY = padding;
+          break;
+        case "bottom-left":
+          logoX = padding;
+          logoY = height - logoHeight - padding;
+          break;
+        case "bottom-right":
+          logoX = width - logoWidth - padding;
+          logoY = height - logoHeight - padding;
+          break;
+      }
     }
 
     ctx.drawImage(logoImage, logoX, logoY, logoWidth, logoHeight);
   }
+}
+
+interface TextRenderDefaults {
+  defaultFontSize: number;
+  defaultY: number;
+  defaultFontWeight: string;
+  defaultColor: string;
+  addShadow: boolean;
+}
+
+function renderTextElement(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  width: number,
+  height: number,
+  padding: number,
+  elementLayout: ElementLayout | undefined,
+  defaults: TextRenderDefaults
+): void {
+  const style = elementLayout?.style;
+  const bg = elementLayout?.background;
+
+  const fontSize = style?.fontSize ?? defaults.defaultFontSize;
+  const fontFamily = style?.fontFamily ?? "Inter";
+  const fontWeight = style?.fontWeight === "bold" ? "bold" : (defaults.defaultFontWeight === "bold" ? "bold" : "normal");
+  const textColor = style?.color ?? defaults.defaultColor;
+  const textAlign = style?.textAlign ?? "center";
+
+  const xPercent = elementLayout?.x ?? 50;
+  const yPercent = elementLayout?.y ?? (defaults.defaultY * 100);
+
+  ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}, sans-serif`;
+  ctx.fillStyle = textColor;
+  ctx.textAlign = textAlign as CanvasTextAlign;
+  ctx.textBaseline = "middle";
+
+  if (defaults.addShadow) {
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetX = 2;
+    ctx.shadowOffsetY = 2;
+  }
+
+  const maxWidth = width - padding * 2;
+  const lines = wrapText(ctx, text, maxWidth);
+  const lineHeight = fontSize * 1.2;
+  const totalHeight = lines.length * lineHeight;
+
+  let textX = width * xPercent / 100;
+  if (textAlign === "left") {
+    textX = padding;
+  } else if (textAlign === "right") {
+    textX = width - padding;
+  }
+
+  let startY = (height * yPercent / 100) - totalHeight / 2;
+
+  if (bg?.enabled) {
+    const bgPadX = bg.paddingX ?? 20;
+    const bgPadY = bg.paddingY ?? 10;
+    const bgColor = bg.color ?? "#000000";
+    const bgOpacity = bg.opacity ?? 0.5;
+    const borderRadius = bg.borderRadius ?? 8;
+
+    let maxLineWidth = 0;
+    lines.forEach((line) => {
+      const lineWidth = ctx.measureText(line).width;
+      if (lineWidth > maxLineWidth) maxLineWidth = lineWidth;
+    });
+
+    const bgWidth = maxLineWidth + bgPadX * 2;
+    const bgHeight = totalHeight + bgPadY * 2;
+
+    let bgX = textX - bgWidth / 2;
+    if (textAlign === "left") {
+      bgX = padding - bgPadX;
+    } else if (textAlign === "right") {
+      bgX = width - padding - maxLineWidth - bgPadX;
+    }
+
+    const bgY = startY - bgPadY;
+
+    ctx.save();
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = bgOpacity;
+    ctx.fillStyle = bgColor;
+    roundRect(ctx, bgX, bgY, bgWidth, bgHeight, borderRadius);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = textColor;
+    if (defaults.addShadow) {
+      ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetX = 2;
+      ctx.shadowOffsetY = 2;
+    }
+  }
+
+  lines.forEach((line) => {
+    ctx.fillText(line, textX, startY + lineHeight / 2);
+    startY += lineHeight;
+  });
+
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
 }
 
 function wrapText(

@@ -234,6 +234,7 @@ export default function Home() {
             draftTexts={draftTexts}
             logo={logo}
             logoPosition={logoPosition}
+            layoutStore={layoutStore}
           />
         </aside>
       </div>
@@ -305,6 +306,7 @@ export default function Home() {
                 draftTexts={draftTexts}
                 logo={logo}
                 logoPosition={logoPosition}
+                layoutStore={layoutStore}
               />
             </div>
           </details>
