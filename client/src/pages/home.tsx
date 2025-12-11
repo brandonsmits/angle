@@ -25,22 +25,25 @@ const DEFAULT_LAYOUT: AdLayout = {
   hookLayout: {
     x: 50,
     y: 35,
+    scale: 1,
     style: { fontFamily: "Inter", fontSize: 48, color: "#ffffff", textAlign: "center", fontWeight: "bold" },
     background: { enabled: false, color: "#000000", opacity: 0.5, paddingX: 20, paddingY: 10, borderRadius: 8 },
   },
   supportingLayout: {
     x: 50,
     y: 55,
+    scale: 1,
     style: { fontFamily: "Inter", fontSize: 24, color: "#ffffff", textAlign: "center", fontWeight: "normal" },
     background: { enabled: false, color: "#000000", opacity: 0.5, paddingX: 20, paddingY: 10, borderRadius: 8 },
   },
   ctaLayout: {
     x: 50,
     y: 75,
+    scale: 1,
     style: { fontFamily: "Inter", fontSize: 20, color: "#ffffff", textAlign: "center", fontWeight: "bold" },
     background: { enabled: true, color: "#2563eb", opacity: 1, paddingX: 30, paddingY: 12, borderRadius: 6 },
   },
-  logoLayout: { x: 90, y: 90 },
+  logoLayout: { x: 90, y: 90, scale: 1 },
   darkOverlayOpacity: 0.4,
 };
 
@@ -75,6 +78,21 @@ export default function Home() {
   }, [editingCombination]);
 
   const selectedBackground = backgrounds.find((bg) => bg.id === selectedBackgroundId) || null;
+
+  // Auto-save layout whenever it changes
+  useEffect(() => {
+    if (!isStyleMode || !selectedBackground) return;
+    const current = editingCombinationRef.current;
+    const combinationKey = getCombinationKey(current.hookId, current.supportingId, current.ctaId);
+    
+    setLayoutStore((prev) => ({
+      ...prev,
+      [selectedBackground.id]: {
+        ...prev[selectedBackground.id],
+        [combinationKey]: editingLayout,
+      },
+    }));
+  }, [editingLayout, isStyleMode, selectedBackground]);
 
   const getEditingText = (): TextElement => {
     const hook = editingCombination.hookId 
@@ -225,6 +243,36 @@ export default function Home() {
     setIsStyleMode(false);
   };
 
+  const copyLayoutToSameBackground = () => {
+    if (!selectedBackground) return;
+    const allCombinations = getAllCombinations();
+    const newBgLayouts: Record<string, AdLayout> = {};
+    
+    for (const combo of allCombinations) {
+      newBgLayouts[combo.key] = deepCloneLayout(editingLayout);
+    }
+    
+    setLayoutStore((prev) => ({
+      ...prev,
+      [selectedBackground.id]: newBgLayouts,
+    }));
+  };
+
+  const copyLayoutToAllImages = () => {
+    const allCombinations = getAllCombinations();
+    const newLayoutStore: LayoutStore = {};
+    
+    for (const bg of backgrounds) {
+      const bgLayouts: Record<string, AdLayout> = {};
+      for (const combo of allCombinations) {
+        bgLayouts[combo.key] = deepCloneLayout(editingLayout);
+      }
+      newLayoutStore[bg.id] = bgLayouts;
+    }
+    
+    setLayoutStore(newLayoutStore);
+  };
+
   return (
     <div className="flex h-screen w-full flex-col bg-background">
       <header className="flex h-14 flex-shrink-0 items-center justify-between gap-4 border-b px-4 lg:px-6">
@@ -294,11 +342,14 @@ export default function Home() {
               onLayoutChange={setEditingLayout}
               onSave={saveLayout}
               onCancel={cancelStyleMode}
+              onCopyToSameBackground={copyLayoutToSameBackground}
+              onCopyToAllImages={copyLayoutToAllImages}
               textQueues={textQueues}
               editingCombination={editingCombination}
               onCombinationChange={handleCombinationChange}
               layoutStore={layoutStore}
               draftTexts={draftTexts}
+              backgrounds={backgrounds}
             />
           ) : (
             <>

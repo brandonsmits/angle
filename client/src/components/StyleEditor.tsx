@@ -27,6 +27,8 @@ import {
   Move,
   CheckCircle2,
   Image as ImageIcon,
+  Copy,
+  CopyCheck,
 } from "lucide-react";
 import { getCombinationKey } from "@shared/schema";
 import type {
@@ -58,6 +60,8 @@ interface StyleEditorProps {
   onLayoutChange: (layout: AdLayout) => void;
   onSave: () => void;
   onCancel: () => void;
+  onCopyToSameBackground: () => void;
+  onCopyToAllImages: () => void;
   textQueues: TextQueues;
   editingCombination: {
     hookId: string | null;
@@ -67,6 +71,7 @@ interface StyleEditorProps {
   onCombinationChange: (hookId: string | null, supportingId: string | null, ctaId: string | null) => void;
   layoutStore: LayoutStore;
   draftTexts: { hookText: string; supportingText: string; ctaText: string };
+  backgrounds: UploadedImage[];
 }
 
 type ElementType = "hook" | "supporting" | "cta" | "logo";
@@ -153,11 +158,14 @@ export function StyleEditor({
   onLayoutChange,
   onSave,
   onCancel,
+  onCopyToSameBackground,
+  onCopyToAllImages,
   textQueues,
   editingCombination,
   onCombinationChange,
   layoutStore,
   draftTexts,
+  backgrounds,
 }: StyleEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedElement, setSelectedElement] = useState<ElementType | null>("hook");
@@ -600,10 +608,47 @@ export function StyleEditor({
         </div>
       </aside>
 
-      <div className="relative flex-1 overflow-hidden bg-muted/20">
+      <div className="relative flex-1 flex flex-col overflow-hidden bg-muted/20">
+        <div className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between gap-2 border-b bg-background/95 backdrop-blur px-4 py-2">
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={onCancel} data-testid="button-cancel-style">
+              <X className="mr-1 h-3 w-3" />
+              Exit
+            </Button>
+            <Button size="sm" onClick={onSave} data-testid="button-save-style">
+              <Check className="mr-1 h-3 w-3" />
+              Next
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={onCopyToSameBackground}
+              title="Copy layout to all permutations with this background"
+              data-testid="button-copy-same-background"
+            >
+              <Copy className="mr-1 h-3 w-3" />
+              Copy to Background
+            </Button>
+            {backgrounds.length > 1 && (
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={onCopyToAllImages}
+                title="Copy layout to all images and permutations"
+                data-testid="button-copy-all-images"
+              >
+                <CopyCheck className="mr-1 h-3 w-3" />
+                Copy to All
+              </Button>
+            )}
+          </div>
+        </div>
+
         <div
           ref={containerRef}
-          className="relative flex h-full w-full items-center justify-center p-4"
+          className="relative flex flex-1 w-full items-center justify-center p-4 pt-16"
           onClick={() => setSelectedElement(null)}
         >
           <div
@@ -624,6 +669,18 @@ export function StyleEditor({
                 backgroundColor: `rgba(0, 0, 0, ${layout.darkOverlayOpacity})`,
               }}
             />
+
+            {(isDragging || isResizing) && (
+              <>
+                <div className="pointer-events-none absolute left-1/2 top-0 bottom-0 w-px -translate-x-1/2 bg-cyan-400/60" />
+                <div className="pointer-events-none absolute top-1/2 left-0 right-0 h-px -translate-y-1/2 bg-cyan-400/60" />
+                <div className="pointer-events-none absolute left-[33.33%] top-0 bottom-0 w-px -translate-x-1/2 bg-cyan-400/30" />
+                <div className="pointer-events-none absolute left-[66.66%] top-0 bottom-0 w-px -translate-x-1/2 bg-cyan-400/30" />
+                <div className="pointer-events-none absolute top-[33.33%] left-0 right-0 h-px -translate-y-1/2 bg-cyan-400/30" />
+                <div className="pointer-events-none absolute top-[66.66%] left-0 right-0 h-px -translate-y-1/2 bg-cyan-400/30" />
+              </>
+            )}
+
             {renderDraggableElement("hook", hookLayout, hookLayout.editedText || "", textElements.hookText)}
             {renderDraggableElement("supporting", supportingLayout, supportingLayout.editedText || "", textElements.supportingText)}
             {renderDraggableElement("cta", ctaLayout, ctaLayout.editedText || "", textElements.ctaText)}
@@ -674,17 +731,6 @@ export function StyleEditor({
               </div>
             )}
           </div>
-        </div>
-
-        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
-          <Button variant="outline" onClick={onCancel} data-testid="button-cancel-style">
-            <X className="mr-2 h-4 w-4" />
-            Cancel
-          </Button>
-          <Button onClick={onSave} data-testid="button-save-style">
-            <Check className="mr-2 h-4 w-4" />
-            Save Layout
-          </Button>
         </div>
       </div>
 
