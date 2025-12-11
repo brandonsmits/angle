@@ -238,6 +238,67 @@ export function StyleEditor({
     img.src = background.url;
   }, [background.url]);
 
+  // Keyboard navigation for precise positioning
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!selectedElement) return;
+      if (editingText) return; // Don't move when editing text
+      
+      const isArrowKey = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key);
+      if (!isArrowKey) return;
+      
+      e.preventDefault();
+      
+      const step = e.shiftKey ? 10 : 1; // Shift = 10 units, otherwise 1 unit
+      let deltaX = 0;
+      let deltaY = 0;
+      
+      switch (e.key) {
+        case "ArrowUp":
+          deltaY = -step;
+          break;
+        case "ArrowDown":
+          deltaY = step;
+          break;
+        case "ArrowLeft":
+          deltaX = -step;
+          break;
+        case "ArrowRight":
+          deltaX = step;
+          break;
+      }
+      
+      if (selectedElement === "logo") {
+        const currentLogo = layout.logoLayout || { x: 90, y: 90, scale: 1 };
+        const newX = Math.max(0, Math.min(100, currentLogo.x + deltaX));
+        const newY = Math.max(0, Math.min(100, currentLogo.y + deltaY));
+        onLayoutChange({
+          ...layout,
+          logoLayout: { ...currentLogo, x: newX, y: newY },
+        });
+      } else {
+        // Inline element update logic to avoid dependency on updateElementLayout
+        const currentLayout = 
+          selectedElement === "hook" ? hookLayout :
+          selectedElement === "supporting" ? supportingLayout :
+          ctaLayout;
+        const newX = Math.max(0, Math.min(100, currentLayout.x + deltaX));
+        const newY = Math.max(0, Math.min(100, currentLayout.y + deltaY));
+        const layoutKey = 
+          selectedElement === "hook" ? "hookLayout" :
+          selectedElement === "supporting" ? "supportingLayout" :
+          "ctaLayout";
+        onLayoutChange({
+          ...layout,
+          [layoutKey]: { ...currentLayout, x: newX, y: newY },
+        });
+      }
+    };
+    
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedElement, editingText, layout, hookLayout, supportingLayout, ctaLayout, onLayoutChange]);
+
   const getDisplaySize = useCallback(() => {
     if (!imageSize.width || !imageSize.height || !containerSize.width || !containerSize.height) {
       return { width: containerSize.width, height: containerSize.height };

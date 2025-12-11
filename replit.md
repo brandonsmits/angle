@@ -139,6 +139,12 @@ Accessible via the "Style & Align" button when a background is selected. Feature
 - Rule of thirds: Lines at 33.33% and 66.66% (both horizontal and vertical)
 - Guides shown as dashed cyan lines for precise element positioning
 
+**Keyboard Navigation**:
+- Arrow keys move the selected element by 1% (precise positioning)
+- Shift + Arrow keys move the selected element by 10% (faster movement)
+- Works for all text elements (hook, supporting, CTA) and logo
+- Disabled when editing text inline
+
 **Technical Implementation**:
 - `StyleEditor.tsx`: WYSIWYG editor component with draggable elements and permutation navigator
 - `layoutStore` state in home.tsx: Maps backgroundId → combinationKey → AdLayout
