@@ -26,7 +26,7 @@ import {
   Check,
   Move,
   CheckCircle2,
-  Image,
+  Image as ImageIcon,
 } from "lucide-react";
 import { getCombinationKey } from "@shared/schema";
 import type {
@@ -780,7 +780,7 @@ export function StyleEditor({
                     onClick={() => setSelectedElement(type)}
                     data-testid={`button-select-element-${type}`}
                   >
-                    {type === "logo" && <Image className="mr-1 h-3 w-3" />}
+                    {type === "logo" && <ImageIcon className="mr-1 h-3 w-3" />}
                     {label}
                   </Button>
                 ))}
