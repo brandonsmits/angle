@@ -330,14 +330,20 @@ export function StyleEditor({
       const startX = startPos.clientX;
       const startY = startPos.clientY;
 
+      // Capture the FULL current layout at drag start to preserve all properties
       let currentLayout: ElementLayout;
-      if (elementType === "hook") currentLayout = hookLayout;
-      else if (elementType === "supporting") currentLayout = supportingLayout;
-      else if (elementType === "cta") currentLayout = ctaLayout;
+      if (elementType === "hook") currentLayout = { ...hookLayout };
+      else if (elementType === "supporting") currentLayout = { ...supportingLayout };
+      else if (elementType === "cta") currentLayout = { ...ctaLayout };
       else return;
 
-      const startLayoutX = currentLayout.x;
-      const startLayoutY = currentLayout.y;
+      // Deep clone to ensure all nested objects (style, background) are preserved
+      const frozenLayout = JSON.parse(JSON.stringify(currentLayout)) as ElementLayout;
+      const startLayoutX = frozenLayout.x;
+      const startLayoutY = frozenLayout.y;
+      
+      // Also freeze the full layout to preserve other elements
+      const frozenFullLayout = JSON.parse(JSON.stringify(layout));
 
       const onMove = (moveEvent: MouseEvent | TouchEvent) => {
         const pos = "touches" in moveEvent ? moveEvent.touches[0] : moveEvent;
@@ -350,14 +356,19 @@ export function StyleEditor({
         const newX = Math.max(0, Math.min(100, startLayoutX + percentX));
         const newY = Math.max(0, Math.min(100, startLayoutY + percentY));
 
-        const newLayout = { ...currentLayout, x: newX, y: newY };
+        // Only update x,y while preserving ALL other properties from the frozen layout
+        const newElementLayout: ElementLayout = {
+          ...frozenLayout,
+          x: newX,
+          y: newY,
+        };
 
         if (elementType === "hook") {
-          onLayoutChange({ ...layout, hookLayout: newLayout });
+          onLayoutChange({ ...frozenFullLayout, hookLayout: newElementLayout });
         } else if (elementType === "supporting") {
-          onLayoutChange({ ...layout, supportingLayout: newLayout });
+          onLayoutChange({ ...frozenFullLayout, supportingLayout: newElementLayout });
         } else if (elementType === "cta") {
-          onLayoutChange({ ...layout, ctaLayout: newLayout });
+          onLayoutChange({ ...frozenFullLayout, ctaLayout: newElementLayout });
         }
       };
 
@@ -389,7 +400,11 @@ export function StyleEditor({
       const startX = startPos.clientX;
       const startY = startPos.clientY;
 
-      const currentLogoLayout = layout.logoLayout || { x: 90, y: 90, scale: 1 };
+      // Deep clone to freeze layout at drag start
+      const currentLogoLayout = layout.logoLayout 
+        ? JSON.parse(JSON.stringify(layout.logoLayout))
+        : { x: 90, y: 90, scale: 1 };
+      const frozenFullLayout = JSON.parse(JSON.stringify(layout));
       const startLayoutX = currentLogoLayout.x;
       const startLayoutY = currentLogoLayout.y;
 
@@ -404,8 +419,9 @@ export function StyleEditor({
         const newX = Math.max(0, Math.min(100, startLayoutX + percentX));
         const newY = Math.max(0, Math.min(100, startLayoutY + percentY));
 
+        // Preserve scale and only update x,y
         onLayoutChange({
-          ...layout,
+          ...frozenFullLayout,
           logoLayout: { ...currentLogoLayout, x: newX, y: newY },
         });
       };
