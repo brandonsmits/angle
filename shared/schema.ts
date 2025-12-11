@@ -3,7 +3,7 @@ import { z } from "zod";
 export const textElementSchema = z.object({
   hookText: z.string().max(100).default(""),
   supportingText: z.string().max(200).default(""),
-  ctaText: z.string().max(50).default(""),
+  ctaText: z.string().max(100).default(""),
 });
 
 export type TextElement = z.infer<typeof textElementSchema>;
