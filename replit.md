@@ -53,7 +53,7 @@ All ad generation happens client-side using the HTML5 Canvas API (`client/src/li
 Each text element type has its own queue, managed in `TextInputs.tsx`:
 - **Hooks Queue**: Headlines/attention-grabbers (up to 100 characters each)
 - **Supporting Texts Queue**: Secondary text (up to 200 characters each)
-- **CTAs Queue**: Call-to-action buttons (up to 50 characters each)
+- **CTAs Queue**: Call-to-action buttons (up to 100 characters each)
 
 Each queue has:
 - Dedicated input field with add button
@@ -122,6 +122,22 @@ Accessible via the "Style & Align" button when a background is selected. Feature
 - Logo positioning, dark overlay, text positions, and scales are preserved
 - Uses deep cloning to ensure all layout properties transfer correctly
 - New combinations inherit settings from any previously styled combination on the same background
+
+**Auto-Save**:
+- Layouts automatically save on every change (no manual save button needed)
+- Changes are persisted to layoutStore immediately as you drag, resize, or adjust settings
+- Exit Style Mode button at top of canvas (Cancel removed since all changes save automatically)
+
+**Copy Layout Functions**:
+- "Copy to All Permutations" - Applies current layout to all text combinations on the same background
+- "Copy to All Images" - Applies current layout to all backgrounds (same combination key)
+- Both use deep cloning to preserve all layout properties including logo, overlay, and text styles
+
+**Alignment Guides**:
+- Visual guides appear when dragging or resizing elements
+- Center lines: Horizontal and vertical center at 50%
+- Rule of thirds: Lines at 33.33% and 66.66% (both horizontal and vertical)
+- Guides shown as dashed cyan lines for precise element positioning
 
 **Technical Implementation**:
 - `StyleEditor.tsx`: WYSIWYG editor component with draggable elements and permutation navigator

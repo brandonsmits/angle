@@ -209,7 +209,7 @@ export function TextInputs({
               Calls to Action
             </Label>
             <span className="text-[10px] text-muted-foreground">
-              {draftTexts.ctaText.length}/50
+              {draftTexts.ctaText.length}/100
             </span>
           </div>
           <div className="flex gap-2">
@@ -218,7 +218,7 @@ export function TextInputs({
               placeholder="e.g., Shop Now, Learn More..."
               value={draftTexts.ctaText}
               onChange={(e) =>
-                handleDraftChange("ctaText", e.target.value.slice(0, 50))
+                handleDraftChange("ctaText", e.target.value.slice(0, 100))
               }
               className="flex-1 text-sm"
               data-testid="input-cta-text"
