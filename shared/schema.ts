@@ -32,6 +32,7 @@ export type TextBackgroundStyle = z.infer<typeof textBackgroundStyleSchema>;
 export const elementLayoutSchema = z.object({
   x: z.number().min(0).max(100).default(50),
   y: z.number().min(0).max(100).default(50),
+  scale: z.number().min(0.25).max(4).default(1),
   style: textStyleSchema.default({}),
   background: textBackgroundStyleSchema.default({}),
   editedText: z.string().optional(),
@@ -46,6 +47,7 @@ export const adLayoutSchema = z.object({
   logoLayout: z.object({
     x: z.number().min(0).max(100).default(90),
     y: z.number().min(0).max(100).default(90),
+    scale: z.number().min(0.1).max(4).default(1),
   }).default({}),
   darkOverlayOpacity: z.number().min(0).max(1).default(0.4),
 });

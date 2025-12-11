@@ -83,9 +83,16 @@ Accessible via the "Style & Align" button when a background is selected. Feature
 **Text Styling**:
 - Font family selection (Inter, Arial, Helvetica, Georgia, etc.)
 - Font size slider (12-72px)
+- Scale slider (25%-400%) for proportional resizing
 - Text color picker
 - Text alignment (left, center, right)
 - Bold weight toggle
+
+**Resizable Elements**:
+- Drag corner handle (bottom-right) to resize any text element or logo
+- Scale affects font size proportionally along with background padding and border radius
+- Independent slider control available in the sidebar
+- Scale property stored in layout (range 0.25 to 4.0, default 1.0)
 
 **Background Rectangles**:
 - Toggle background box behind text
@@ -104,9 +111,15 @@ Accessible via the "Style & Align" button when a background is selected. Feature
 - Green checkmark indicates combinations that have been styled
 - Click any permutation to switch and style it
 
+**Logo Placement**:
+- Fully draggable logo positioning (anywhere on canvas)
+- Resizable via corner drag handle or scale slider (10%-400%)
+- Position controls via X/Y sliders in sidebar
+- Logo selection button available when logo is uploaded
+
 **Smart Styling Defaults**:
 - When switching between permutations on the same background, styling carries over
-- Logo positioning, dark overlay, and text positions are preserved
+- Logo positioning, dark overlay, text positions, and scales are preserved
 - Uses deep cloning to ensure all layout properties transfer correctly
 - New combinations inherit settings from any previously styled combination on the same background
 

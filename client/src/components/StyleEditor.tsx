@@ -26,6 +26,7 @@ import {
   Check,
   Move,
   CheckCircle2,
+  Image,
 } from "lucide-react";
 import { getCombinationKey } from "@shared/schema";
 import type {
@@ -84,6 +85,7 @@ const FONT_FAMILIES = [
 const DEFAULT_HOOK_LAYOUT: ElementLayout = {
   x: 50,
   y: 35,
+  scale: 1,
   style: {
     fontFamily: "Inter",
     fontSize: 48,
@@ -104,6 +106,7 @@ const DEFAULT_HOOK_LAYOUT: ElementLayout = {
 const DEFAULT_SUPPORTING_LAYOUT: ElementLayout = {
   x: 50,
   y: 55,
+  scale: 1,
   style: {
     fontFamily: "Inter",
     fontSize: 24,
@@ -124,6 +127,7 @@ const DEFAULT_SUPPORTING_LAYOUT: ElementLayout = {
 const DEFAULT_CTA_LAYOUT: ElementLayout = {
   x: 50,
   y: 75,
+  scale: 1,
   style: {
     fontFamily: "Inter",
     fontSize: 20,
@@ -158,6 +162,7 @@ export function StyleEditor({
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedElement, setSelectedElement] = useState<ElementType | null>("hook");
   const [isDragging, setIsDragging] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
   const [editingText, setEditingText] = useState<ElementType | null>(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
@@ -303,6 +308,117 @@ export function StyleEditor({
     [hookLayout, supportingLayout, ctaLayout, layout, onLayoutChange, displaySize]
   );
 
+  const handleLogoDrag = useCallback(
+    (e: React.MouseEvent | React.TouchEvent) => {
+      if (!logo) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setIsDragging(true);
+      setSelectedElement("logo");
+
+      const startPos = "touches" in e ? e.touches[0] : e;
+      const startX = startPos.clientX;
+      const startY = startPos.clientY;
+
+      const currentLogoLayout = layout.logoLayout || { x: 90, y: 90, scale: 1 };
+      const startLayoutX = currentLogoLayout.x;
+      const startLayoutY = currentLogoLayout.y;
+
+      const onMove = (moveEvent: MouseEvent | TouchEvent) => {
+        const pos = "touches" in moveEvent ? moveEvent.touches[0] : moveEvent;
+        const deltaX = pos.clientX - startX;
+        const deltaY = pos.clientY - startY;
+
+        const percentX = (deltaX / displaySize.width) * 100;
+        const percentY = (deltaY / displaySize.height) * 100;
+
+        const newX = Math.max(0, Math.min(100, startLayoutX + percentX));
+        const newY = Math.max(0, Math.min(100, startLayoutY + percentY));
+
+        onLayoutChange({
+          ...layout,
+          logoLayout: { ...currentLogoLayout, x: newX, y: newY },
+        });
+      };
+
+      const onEnd = () => {
+        setIsDragging(false);
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onEnd);
+        window.removeEventListener("touchmove", onMove);
+        window.removeEventListener("touchend", onEnd);
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+      window.addEventListener("touchmove", onMove);
+      window.addEventListener("touchend", onEnd);
+    },
+    [logo, layout, onLayoutChange, displaySize]
+  );
+
+  const handleResize = useCallback(
+    (elementType: ElementType, e: React.MouseEvent | React.TouchEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsResizing(true);
+      setSelectedElement(elementType);
+
+      const startPos = "touches" in e ? e.touches[0] : e;
+      const startX = startPos.clientX;
+      const startY = startPos.clientY;
+
+      let currentScale: number;
+      if (elementType === "logo") {
+        currentScale = layout.logoLayout?.scale || 1;
+      } else if (elementType === "hook") {
+        currentScale = hookLayout.scale || 1;
+      } else if (elementType === "supporting") {
+        currentScale = supportingLayout.scale || 1;
+      } else {
+        currentScale = ctaLayout.scale || 1;
+      }
+      const startScale = currentScale;
+
+      const onMove = (moveEvent: MouseEvent | TouchEvent) => {
+        const pos = "touches" in moveEvent ? moveEvent.touches[0] : moveEvent;
+        const deltaX = pos.clientX - startX;
+        const deltaY = pos.clientY - startY;
+        const delta = (deltaX + deltaY) / 2;
+        const scaleChange = delta / 100;
+        const minScale = elementType === "logo" ? 0.1 : 0.25;
+        const newScale = Math.max(minScale, Math.min(4, startScale + scaleChange));
+
+        if (elementType === "logo") {
+          onLayoutChange({
+            ...layout,
+            logoLayout: { ...(layout.logoLayout || { x: 90, y: 90, scale: 1 }), scale: newScale },
+          });
+        } else if (elementType === "hook") {
+          onLayoutChange({ ...layout, hookLayout: { ...hookLayout, scale: newScale } });
+        } else if (elementType === "supporting") {
+          onLayoutChange({ ...layout, supportingLayout: { ...supportingLayout, scale: newScale } });
+        } else if (elementType === "cta") {
+          onLayoutChange({ ...layout, ctaLayout: { ...ctaLayout, scale: newScale } });
+        }
+      };
+
+      const onEnd = () => {
+        setIsResizing(false);
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onEnd);
+        window.removeEventListener("touchmove", onMove);
+        window.removeEventListener("touchend", onEnd);
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+      window.addEventListener("touchmove", onMove);
+      window.addEventListener("touchend", onEnd);
+    },
+    [hookLayout, supportingLayout, ctaLayout, layout, onLayoutChange]
+  );
+
   const updateElementLayout = (type: ElementType, updates: Partial<ElementLayout>) => {
     if (type === "hook") {
       onLayoutChange({ ...layout, hookLayout: { ...hookLayout, ...updates } });
@@ -343,9 +459,10 @@ export function StyleEditor({
     const isEditing = editingText === type;
     const style = elementLayout.style;
     const bg = elementLayout.background;
+    const elementScale = elementLayout.scale || 1;
 
     const scaleFactor = displaySize.width / 1200;
-    const fontSize = Math.max(12, style.fontSize * scaleFactor);
+    const fontSize = Math.max(12, style.fontSize * scaleFactor * elementScale);
 
     return (
       <div
@@ -377,9 +494,9 @@ export function StyleEditor({
             style={{
               backgroundColor: bg.color,
               opacity: bg.opacity,
-              borderRadius: bg.borderRadius,
-              padding: `${bg.paddingY}px ${bg.paddingX}px`,
-              margin: `-${bg.paddingY}px -${bg.paddingX}px`,
+              borderRadius: bg.borderRadius * elementScale,
+              padding: `${bg.paddingY * elementScale}px ${bg.paddingX * elementScale}px`,
+              margin: `-${bg.paddingY * elementScale}px -${bg.paddingX * elementScale}px`,
             }}
           />
         )}
@@ -415,9 +532,19 @@ export function StyleEditor({
           </div>
         )}
         {isSelected && !isEditing && (
-          <div className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-            <Move className="h-3 w-3" />
-          </div>
+          <>
+            <div className="absolute -left-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <Move className="h-3 w-3" />
+            </div>
+            <div
+              className="absolute -bottom-2 -right-2 flex h-5 w-5 cursor-se-resize items-center justify-center rounded-sm bg-primary text-primary-foreground"
+              onMouseDown={(e) => handleResize(type, e)}
+              onTouchStart={(e) => handleResize(type, e)}
+              data-testid={`resize-handle-${type}`}
+            >
+              <div className="h-2 w-2 border-b-2 border-r-2 border-primary-foreground" />
+            </div>
+          </>
         )}
       </div>
     );
@@ -503,18 +630,47 @@ export function StyleEditor({
 
             {logo && (
               <div
-                className="absolute"
+                className={`absolute cursor-move select-none transition-shadow ${
+                  selectedElement === "logo" ? "ring-2 ring-primary ring-offset-2" : ""
+                }`}
                 style={{
                   left: `${layout.logoLayout?.x || 90}%`,
                   top: `${layout.logoLayout?.y || 90}%`,
                   transform: "translate(-50%, -50%)",
+                  zIndex: selectedElement === "logo" ? 20 : 10,
                 }}
+                onMouseDown={(e) => handleLogoDrag(e)}
+                onTouchStart={(e) => handleLogoDrag(e)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedElement("logo");
+                }}
+                data-testid="draggable-logo"
               >
                 <img
                   src={logo.url}
                   alt="Logo"
-                  className="max-h-16 max-w-16 object-contain"
+                  className="object-contain"
+                  style={{
+                    width: `${64 * (layout.logoLayout?.scale || 1)}px`,
+                    height: `${64 * (layout.logoLayout?.scale || 1)}px`,
+                  }}
                 />
+                {selectedElement === "logo" && (
+                  <>
+                    <div className="absolute -left-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Move className="h-3 w-3" />
+                    </div>
+                    <div
+                      className="absolute -bottom-2 -right-2 flex h-5 w-5 cursor-se-resize items-center justify-center rounded-sm bg-primary text-primary-foreground"
+                      onMouseDown={(e) => handleResize("logo", e)}
+                      onTouchStart={(e) => handleResize("logo", e)}
+                      data-testid="resize-handle-logo"
+                    >
+                      <div className="h-2 w-2 border-b-2 border-r-2 border-primary-foreground" />
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -615,6 +771,7 @@ export function StyleEditor({
                   { type: "hook" as ElementType, label: "Hook Text" },
                   { type: "supporting" as ElementType, label: "Supporting" },
                   { type: "cta" as ElementType, label: "CTA" },
+                  ...(logo ? [{ type: "logo" as ElementType, label: "Logo" }] : []),
                 ].map(({ type, label }) => (
                   <Button
                     key={type}
@@ -623,6 +780,7 @@ export function StyleEditor({
                     onClick={() => setSelectedElement(type)}
                     data-testid={`button-select-element-${type}`}
                   >
+                    {type === "logo" && <Image className="mr-1 h-3 w-3" />}
                     {label}
                   </Button>
                 ))}
@@ -675,6 +833,25 @@ export function StyleEditor({
                       }
                       data-testid="slider-font-size"
                     />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-muted-foreground">
+                      Scale: {Math.round((selectedLayout.scale || 1) * 100)}%
+                    </Label>
+                    <Slider
+                      value={[selectedLayout.scale || 1]}
+                      min={0.25}
+                      max={4}
+                      step={0.05}
+                      onValueChange={([value]) =>
+                        updateElementLayout(selectedElement, { scale: value })
+                      }
+                      data-testid="slider-scale"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Drag corner to resize, or adjust slider
+                    </p>
                   </div>
 
                   <div className="space-y-2">
@@ -877,6 +1054,94 @@ export function StyleEditor({
                       onLayoutChange({ ...layout, darkOverlayOpacity: value })
                     }
                     data-testid="slider-overlay-opacity"
+                  />
+                </div>
+              </>
+            )}
+
+            {selectedElement === "logo" && logo && (
+              <>
+                <Separator />
+
+                <div className="space-y-4">
+                  <h3 className="text-sm font-medium">Logo Settings</h3>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-muted-foreground">
+                      Scale: {Math.round((layout.logoLayout?.scale || 1) * 100)}%
+                    </Label>
+                    <Slider
+                      value={[layout.logoLayout?.scale || 1]}
+                      min={0.1}
+                      max={4}
+                      step={0.05}
+                      onValueChange={([value]) =>
+                        onLayoutChange({
+                          ...layout,
+                          logoLayout: { ...(layout.logoLayout || { x: 90, y: 90, scale: 1 }), scale: value },
+                        })
+                      }
+                      data-testid="slider-logo-scale"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Drag corner to resize, or adjust slider
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-muted-foreground">Position</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <p className="mb-1 text-xs text-muted-foreground">X: {Math.round(layout.logoLayout?.x || 90)}%</p>
+                        <Slider
+                          value={[layout.logoLayout?.x || 90]}
+                          min={0}
+                          max={100}
+                          step={1}
+                          onValueChange={([value]) =>
+                            onLayoutChange({
+                              ...layout,
+                              logoLayout: { ...(layout.logoLayout || { x: 90, y: 90, scale: 1 }), x: value },
+                            })
+                          }
+                          data-testid="slider-logo-x"
+                        />
+                      </div>
+                      <div>
+                        <p className="mb-1 text-xs text-muted-foreground">Y: {Math.round(layout.logoLayout?.y || 90)}%</p>
+                        <Slider
+                          value={[layout.logoLayout?.y || 90]}
+                          min={0}
+                          max={100}
+                          step={1}
+                          onValueChange={([value]) =>
+                            onLayoutChange({
+                              ...layout,
+                              logoLayout: { ...(layout.logoLayout || { x: 90, y: 90, scale: 1 }), y: value },
+                            })
+                          }
+                          data-testid="slider-logo-y"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">
+                    Dark Overlay: {Math.round(layout.darkOverlayOpacity * 100)}%
+                  </Label>
+                  <Slider
+                    value={[layout.darkOverlayOpacity]}
+                    min={0}
+                    max={0.8}
+                    step={0.05}
+                    onValueChange={([value]) =>
+                      onLayoutChange({ ...layout, darkOverlayOpacity: value })
+                    }
+                    data-testid="slider-overlay-opacity-logo"
                   />
                 </div>
               </>

@@ -76,8 +76,10 @@ export function renderAdToCanvas({
     const ctaLayout = layout?.ctaLayout;
     const style = ctaLayout?.style;
     const bg = ctaLayout?.background;
+    const ctaScale = ctaLayout?.scale ?? 1;
 
-    const ctaFontSize = style?.fontSize ?? Math.max(16, Math.min(28, width * 0.022));
+    const baseFontSize = style?.fontSize ?? Math.max(16, Math.min(28, width * 0.022));
+    const ctaFontSize = baseFontSize * ctaScale;
     const fontFamily = style?.fontFamily ?? "Inter";
     const fontWeight = style?.fontWeight === "bold" ? "700" : "600";
     const textColor = style?.color ?? "#ffffff";
@@ -88,9 +90,9 @@ export function renderAdToCanvas({
     const bgEnabled = bg?.enabled ?? true;
     const bgColor = bg?.color ?? "#2563eb";
     const bgOpacity = bg?.opacity ?? 1;
-    const padX = bg?.paddingX ?? ctaFontSize * 1.5;
-    const padY = bg?.paddingY ?? ctaFontSize * 0.6;
-    const borderRadius = bg?.borderRadius ?? 6;
+    const padX = (bg?.paddingX ?? baseFontSize * 1.5) * ctaScale;
+    const padY = (bg?.paddingY ?? baseFontSize * 0.6) * ctaScale;
+    const borderRadius = (bg?.borderRadius ?? 6) * ctaScale;
 
     const btnWidth = textWidth + padX * 2;
     const btnHeight = ctaFontSize + padY * 2;
@@ -116,15 +118,19 @@ export function renderAdToCanvas({
   }
 
   if (logoImage) {
+    const logoScale = layout?.logoLayout?.scale ?? 1;
     const maxLogoSize = Math.min(width, height) * 0.12;
     let logoWidth = logoImage.naturalWidth;
     let logoHeight = logoImage.naturalHeight;
 
     if (logoWidth > maxLogoSize || logoHeight > maxLogoSize) {
-      const scale = maxLogoSize / Math.max(logoWidth, logoHeight);
-      logoWidth *= scale;
-      logoHeight *= scale;
+      const fitScale = maxLogoSize / Math.max(logoWidth, logoHeight);
+      logoWidth *= fitScale;
+      logoHeight *= fitScale;
     }
+    
+    logoWidth *= logoScale;
+    logoHeight *= logoScale;
 
     let logoX = 0;
     let logoY = 0;
@@ -176,8 +182,10 @@ function renderTextElement(
 ): void {
   const style = elementLayout?.style;
   const bg = elementLayout?.background;
+  const scale = elementLayout?.scale ?? 1;
 
-  const fontSize = style?.fontSize ?? defaults.defaultFontSize;
+  const baseFontSize = style?.fontSize ?? defaults.defaultFontSize;
+  const fontSize = baseFontSize * scale;
   const fontFamily = style?.fontFamily ?? "Inter";
   const fontWeight = style?.fontWeight === "bold" ? "bold" : (defaults.defaultFontWeight === "bold" ? "bold" : "normal");
   const textColor = style?.color ?? defaults.defaultColor;
@@ -213,11 +221,11 @@ function renderTextElement(
   let startY = (height * yPercent / 100) - totalHeight / 2;
 
   if (bg?.enabled) {
-    const bgPadX = bg.paddingX ?? 20;
-    const bgPadY = bg.paddingY ?? 10;
+    const bgPadX = (bg.paddingX ?? 20) * scale;
+    const bgPadY = (bg.paddingY ?? 10) * scale;
     const bgColor = bg.color ?? "#000000";
     const bgOpacity = bg.opacity ?? 0.5;
-    const borderRadius = bg.borderRadius ?? 8;
+    const borderRadius = (bg.borderRadius ?? 8) * scale;
 
     let maxLineWidth = 0;
     lines.forEach((line) => {
